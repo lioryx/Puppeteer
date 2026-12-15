@@ -44,6 +44,9 @@ RegisterEventHandler({"UNIT_HEALTH", "UNIT_MAXHEALTH"}, function()
         return
     end
     QueueRefresh(unit, "health")
+    if event == "UNIT_HEALTH" then
+        SyncRaidMarkUnit(unit)
+    end
 end)
 RegisterEventHandler({"UNIT_MANA", "UNIT_RAGE", "UNIT_ENERGY", "UNIT_FOCUS", "UNIT_MAXMANA", "UNIT_DISPLAYPOWER"}, function()
     local unit = arg1
@@ -97,7 +100,7 @@ RegisterEventHandler("PLAYER_TARGET_CHANGED", function()
         EvaluateTracking("target", true)
     end
 
-    if PTOptions.Hidden then
+    if PTOptions.Hidden and not Puppeteer.IsTestMode() then
         return
     end
 

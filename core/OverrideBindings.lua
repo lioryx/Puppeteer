@@ -3,13 +3,14 @@
 PTUtil.SetEnvironment(Puppeteer)
 local _G = getfenv(0)
 local util = PTUtil
+local T = PTLocale.T
 
-_G.BINDING_HEADER_PUPPETEER = "Puppeteer (Don't Touch These)"
+_G.BINDING_HEADER_PUPPETEER = T("Puppeteer (Don't Touch These)")
 local bindingsNames = {}
 local MAX_BINDINGS = 24
 for i = 1, MAX_BINDINGS do
     bindingsNames[i] = "PUPPETEERBINDING"..i
-    _G["BINDING_NAME_"..bindingsNames[i]] = "Dynamic Binding "..i
+    _G["BINDING_NAME_"..bindingsNames[i]] = string.format(T("Dynamic Binding %s"), i)
 end
 local bindingsNamesSet = util.ToSet(bindingsNames)
 

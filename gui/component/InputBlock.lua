@@ -4,11 +4,14 @@ function PTInputBlock:New()
     local obj = setmetatable({}, self)
     local frame = CreateFrame("Frame", self:GenerateName())
     obj:SetHandle(frame)
-    obj:SetBackground({frameBackdrop = {
-                bgFile = "Interface\\Buttons\\WHITE8X8",
-                edgeSize = 11,
-                tile = true
-            }, frameBackdropColor = {0, 0, 0, 0.5}})
+    obj:SetBackground({
+        frameBackdrop = {
+            bgFile = PTGuiTheme.WHITE8X8,
+            tile = true,
+            tileSize = 8
+        },
+        frameBackdropColor = {0, 0, 0, 0.6}
+    })
     frame:EnableMouse(true)
     return obj
 end

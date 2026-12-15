@@ -1,16 +1,14 @@
 --[[
 Name: HealComm-1.0
-Revision: $Rev: 11732 $
+Revision: $Rev: 11733 $
 Author(s): aviana
 Website: https://github.com/Aviana
 Description: A library to provide communication of heals and resurrections.
 Dependencies: AceLibrary, AceEvent-2.0, RosterLib-2.0, ItemBonusLib-1.0
 ]]
 
--- This HealComm was modified by MarcelineVQ and sourced from https://github.com/MarcelineVQ/LunaUnitFrames/
-
 local MAJOR_VERSION = "HealComm-1.0"
-local MINOR_VERSION = "$Revision: 14732 $"
+local MINOR_VERSION = "$Revision: 14733 $"
 
 if not AceLibrary then error(MAJOR_VERSION .. " requires AceLibrary") end
 if not AceLibrary:IsNewVersion(MAJOR_VERSION, MINOR_VERSION) then return end
@@ -29,65 +27,66 @@ local player_guid
 -- Locales
 ------------------------------------------------
 
+-- there's some rogue locale version around cause = true to not work, so we'll just repeat ourselves
 L:RegisterTranslations("enUS", function() return {
-	["Libram of Divinity"] = true,
-	["Libram of Light"] = true,
-	["Set: Increases the duration of your Rejuvenation spell by 3 sec."] = true,
-	["Set: Increases the duration of your Renew spell by 3 sec."] = true,
-	["Totem of Life"] = true,
-	["Totem of Sustaining"] = true,
-	["^Corpse of (.+)$"] = true,
-	["Holy Light"] = true,
-	["Flash of Light"] = true,
-	["Lesser Heal"] = true,
-	["Heal"] = true,
-	["Greater Heal"] = true,
-	["Flash Heal"] = true,
-	["Prayer of Healing"] = true,
-	["Lesser Healing Wave"] = true,
-	["Healing Wave"] = true,
-	["Chain Heal"] = true,
-	["Healing Touch"] = true,
-	["Regrowth"] = true,
-	["Resurrection"] = true;
-	["Rebirth"] = true;
-	["Redemption"] = true;
-	["Ancestral Spirit"] = true;
-	["Renew"] = true;
-	["Rejuvenation"] = true;
-	["Power Infusion"] = true,
-	["Divine Favor"] = true,
-	["Nature Aligned"] = true,
-	["Crusader's Wrath"] = true,
-	["The Furious Storm"] = true,
-	["Holy Power"] = true,
-	["Prayer Beads Blessing"] = true,
-	["Chromatic Infusion"] = true,
-	["Ascendance"] = true,
-	["Ephemeral Power"] = true,
-	["Unstable Power"] = true,
-	["Healing of the Ages"] = true,
-	["Essence of Sapphiron"] = true,
-	["The Eye of the Dead"] = true,
-	["Mortal Strike"] = true,
-	["Wound Poison"] = true,
-	["Curse of the Deadwood"] = true,
-	["Veil of Shadow"] = true,
-	["Gehennas' Curse"] = true,
-	["Mortal Wound"] = true,
-	["Necrotic Poison"] = true,
-	["Blood Fury"] = true,
-	["Necrotic Aura"] = true,
-	["Blessing of Light"] = true,
-	["Healing Way"] = true,
-	["Warsong Gulch"] = true,
-	["Arathi Basin"] = true,
-	["Alterac Valley"] = true,
+	["Libram of Divinity"] = "Libram of Divinity",
+	["Libram of Light"] = "Libram of Light",
+	["Set: Increases the duration of your Rejuvenation spell by 2 sec."] = "Set: Increases the duration of your Rejuvenation spell by 2 sec.",
+	["Set: Increases the duration of your Renew spell by 3 sec."] = "Set: Increases the duration of your Renew spell by 3 sec.",
+	["Totem of Life"] = "Totem of Life",
+	["Totem of Sustaining"] = "Totem of Sustaining",
+	["^Corpse of (.+)$"] = "^Corpse of (.+)$",
+	["Holy Light"] = "Holy Light",
+	["Flash of Light"] = "Flash of Light",
+	["Lesser Heal"] = "Lesser Heal",
+	["Heal"] = "Heal",
+	["Greater Heal"] = "Greater Heal",
+	["Flash Heal"] = "Flash Heal",
+	["Prayer of Healing"] = "Prayer of Healing",
+	["Lesser Healing Wave"] = "Lesser Healing Wave",
+	["Healing Wave"] = "Healing Wave",
+	["Chain Heal"] = "Chain Heal",
+	["Healing Touch"] = "Healing Touch",
+	["Regrowth"] = "Regrowth",
+	["Resurrection"] = "Resurrection",
+	["Rebirth"] = "Rebirth",
+	["Redemption"] = "Redemption",
+	["Ancestral Spirit"] = "Ancestral Spirit",
+	["Renew"] = "Renew",
+	["Rejuvenation"] = "Rejuvenation",
+	["Power Infusion"] = "Power Infusion",
+	["Divine Favor"] = "Divine Favor",
+	["Nature Aligned"] = "Nature Aligned",
+	["Crusader's Wrath"] = "Crusader's Wrath",
+	["The Furious Storm"] = "The Furious Storm",
+	["Holy Power"] = "Holy Power",
+	["Prayer Beads Blessing"] = "Prayer Beads Blessing",
+	["Chromatic Infusion"] = "Chromatic Infusion",
+	["Ascendance"] = "Ascendance",
+	["Ephemeral Power"] = "Ephemeral Power",
+	["Unstable Power"] = "Unstable Power",
+	["Healing of the Ages"] = "Healing of the Ages",
+	["Essence of Sapphiron"] = "Essence of Sapphiron",
+	["The Eye of the Dead"] = "The Eye of the Dead",
+	["Mortal Strike"] = "Mortal Strike",
+	["Wound Poison"] = "Wound Poison",
+	["Curse of the Deadwood"] = "Curse of the Deadwood",
+	["Veil of Shadow"] = "Veil of Shadow",
+	["Gehennas' Curse"] = "Gehennas' Curse",
+	["Mortal Wound"] = "Mortal Wound",
+	["Necrotic Poison"] = "Necrotic Poison",
+	["Blood Fury"] = "Blood Fury",
+	["Necrotic Aura"] = "Necrotic Aura",
+	["Blessing of Light"] = "Blessing of Light",
+	["Healing Way"] = "Healing Way",
+	["Warsong Gulch"] = "Warsong Gulch",
+	["Arathi Basin"] = "Arathi Basin",
+	["Alterac Valley"] = "Alterac Valley",
 } end)
 L:RegisterTranslations("ruRU", function() return {
 	["Libram of Divinity"] = "Манускрипт божественности",
 	["Libram of Light"] = "Манускрипт света",
-	["Set: Increases the duration of your Rejuvenation spell by 3 sec."] = "Комплект: Увеличение длительности заклинания \"Омоложение\" на 3 сек.", -- T2
+	["Set: Increases the duration of your Rejuvenation spell by 2 sec."] = "Комплект: Увеличение длительности заклинания \"Омоложение\" на 2 сек.", -- T2
 	["Set: Increases the duration of your Renew spell by 3 sec."] = "Комплект: Увеличение длительности заклинания \"Обновление\" на 3 сек.", -- T2.5
 	["Totem of Life"] = "Тотем жизни",
 	["Totem of Sustaining"] = "Тотем воодушевления",
@@ -142,7 +141,7 @@ L:RegisterTranslations("ruRU", function() return {
 L:RegisterTranslations("deDE", function() return {
 	["Libram of Divinity"] = "Buchband der Offenbarung",
 	["Libram of Light"] = "Buchband des Lichts",
-	["Set: Increases the duration of your Rejuvenation spell by 3 sec."] = "Set: Erh\195\182ht die Dauer Eures Zaubers \'Verj\195\188ngung\' um 3 Sek.",
+	["Set: Increases the duration of your Rejuvenation spell by 2 sec."] = "Set: Erh\195\182ht die Dauer Eures Zaubers \'Verj\195\188ngung\' um 2 Sek.",
 	["Set: Increases the duration of your Renew spell by 3 sec."] = "Set: Erh\195\182ht die Dauer Eures Zaubers 'Erneuerung' um 3 Sek.",
 	["Totem of Life"] = "Totem des Lebens",
 	["Totem of Sustaining"] = "Totem der Erhaltung",
@@ -197,8 +196,8 @@ L:RegisterTranslations("deDE", function() return {
 L:RegisterTranslations("frFR", function() return {
 	["Libram of Divinity"] = "Libram de divinit\195\169",
 	["Libram of Light"] = "Libram de lumi\195\168re",
-	["Set: Increases the duration of your Rejuvenation spell by 3 sec."] = "Set: Augmente la dur\195\169e de votre sort R\195\169cup\195\169ration de 3 s.",
-	["Set: Increases the duration of your Renew spell by 3 sec."] = "Set: Augmente la dur\195\169e de votre sort R\195\169novation de 3 s.",	
+	["Set: Increases the duration of your Rejuvenation spell by 2 sec."] = "Set: Augmente la dur\195\169e de votre sort R\195\169cup\195\169ration de 2 s.",
+	["Set: Increases the duration of your Renew spell by 3 sec."] = "Set: Augmente la dur\195\169e de votre sort R\195\169novation de 3 s.",
 	["Totem of Life"] = "Totem de vie",
 	["Totem of Sustaining"] = "Totem de soutien",
 	["^Corpse of (.+)$"] = "^Cadavre |2 (.+)$",
@@ -252,7 +251,7 @@ L:RegisterTranslations("frFR", function() return {
 L:RegisterTranslations("zhCN", function() return {
 	["Libram of Divinity"] = "神性圣契",
 	["Libram of Light"] = "光明圣契",
-	["Set: Increases the duration of your Rejuvenation spell by 3 sec."] = "套装：使你的回春术的持续时间延长3秒。", -- T2
+	["Set: Increases the duration of your Rejuvenation spell by 2 sec."] = "套装：使你的回春术的持续时间延长2秒。", -- T2
 	["Set: Increases the duration of your Renew spell by 3 sec."] = "套装：使你的恢复术的持续时间延长3秒。", -- T2.5
 	["Totem of Life"] = "生命图腾",
 	["Totem of Sustaining"] = "持久图腾",
@@ -307,7 +306,7 @@ L:RegisterTranslations("zhCN", function() return {
 L:RegisterTranslations("koKR", function() return {
 	["Libram of Divinity"] = "신앙의 성서",
 	["Libram of Light"] = "빛의 성서",
-	["Set: Increases the duration of your Rejuvenation spell by 3 sec."] = true, --needs translation
+	["Set: Increases the duration of your Rejuvenation spell by 2 sec."] = true, --needs translation
 	["Set: Increases the duration of your Renew spell by 3 sec."] = true, --needs translation
 	["Totem of Life"] = "생명의 토템",
 	["Totem of Sustaining"] = "지탱의 토템",
@@ -412,6 +411,8 @@ local function external(self, major, instance)
 		self:RegisterEvent("CHAT_MSG_ADDON")
 		self:RegisterEvent("UNIT_AURA")
 		self:RegisterEvent("UNIT_HEALTH")
+		self:RegisterEvent("CHAT_MSG_SPELL_AURA_GONE_OTHER")
+		self:RegisterEvent("CHAT_MSG_SPELL_AURA_GONE_SELF")
 		self:RegisterEvent("PLAYER_LOGIN")
 		self:TriggerEvent("HealComm_Enabled")
 	end
@@ -458,47 +459,47 @@ end
 HealComm.Spells = {
 	[L["Holy Light"]] = {
 		[1] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(1,5)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(1,6)
 			local hlMod = 4*talentRank/100 + 1
 			return (44*hlMod+(((2.5/3.5) * SpellPower)*0.1))
 		end;
 		[2] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(1,5)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(1,6)
 			local hlMod = 4*talentRank/100 + 1
 			return (88*hlMod+(((2.5/3.5) * SpellPower)*0.224))
 		end;
 		[3] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(1,5)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(1,6)
 			local hlMod = 4*talentRank/100 + 1
 			return (174*hlMod+(((2.5/3.5) * SpellPower)*0.476))
 		end;
 		[4] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(1,5)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(1,6)
 			local hlMod = 4*talentRank/100 + 1
 			return (334*hlMod+((2.5/3.5) * SpellPower))
 		end;
 		[5] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(1,5)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(1,6)
 			local hlMod = 4*talentRank/100 + 1
 			return (522*hlMod+((2.5/3.5) * SpellPower))
 		end;
 		[6] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(1,5)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(1,6)
 			local hlMod = 4*talentRank/100 + 1
 			return (740*hlMod+((2.5/3.5) * SpellPower))
 		end;
 		[7] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(1,5)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(1,6)
 			local hlMod = 4*talentRank/100 + 1
 			return (1000*hlMod+((2.5/3.5) * SpellPower))
 		end;
 		[8] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(1,5)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(1,6)
 			local hlMod = 4*talentRank/100 + 1
 			return (1318*hlMod+((2.5/3.5) * SpellPower))
 		end;
 		[9] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(1,5)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(1,6)
 			local hlMod = 4*talentRank/100 + 1
 			return (1681*hlMod+((2.5/3.5) * SpellPower))
 		end;
@@ -515,7 +516,7 @@ HealComm.Spells = {
 					lp = 83
 				end
 			end
-			local _,_,_,_,talentRank,_ = GetTalentInfo(1,5)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(1,6)
 			local hlMod = 4*talentRank/100 + 1
 			return (68*hlMod+lp+((1.5/3.5) * SpellPower))
 		end;
@@ -530,7 +531,7 @@ HealComm.Spells = {
 					lp = 83
 				end
 			end
-			local _,_,_,_,talentRank,_ = GetTalentInfo(1,5)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(1,6)
 			local hlMod = 4*talentRank/100 + 1
 			return (104*hlMod+lp+((1.5/3.5) * SpellPower))
 		end;
@@ -545,7 +546,7 @@ HealComm.Spells = {
 					lp = 83
 				end
 			end
-			local _,_,_,_,talentRank,_ = GetTalentInfo(1,5)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(1,6)
 			local hlMod = 4*talentRank/100 + 1
 			return (155*hlMod+lp+((1.5/3.5) * SpellPower))
 		end;
@@ -560,7 +561,7 @@ HealComm.Spells = {
 					lp = 83
 				end
 			end
-			local _,_,_,_,talentRank,_ = GetTalentInfo(1,5)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(1,6)
 			local hlMod = 4*talentRank/100 + 1
 			return (210*hlMod+lp+((1.5/3.5) * SpellPower))
 		end;
@@ -575,7 +576,7 @@ HealComm.Spells = {
 					lp = 83
 				end
 			end
-			local _,_,_,_,talentRank,_ = GetTalentInfo(1,5)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(1,6)
 			local hlMod = 4*talentRank/100 + 1
 			return (284*hlMod+lp+((1.5/3.5) * SpellPower))
 		end;
@@ -590,7 +591,7 @@ HealComm.Spells = {
 					lp = 83
 				end
 			end
-			local _,_,_,_,talentRank,_ = GetTalentInfo(1,5)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(1,6)
 			local hlMod = 4*talentRank/100 + 1
 			return (364*hlMod+lp+((1.5/3.5) * SpellPower))
 		end;
@@ -605,61 +606,41 @@ HealComm.Spells = {
 					lp = 83
 				end
 			end
-			local _,_,_,_,talentRank,_ = GetTalentInfo(1,5)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(1,6)
 			local hlMod = 4*talentRank/100 + 1
 			return (481*hlMod+lp+((1.5/3.5) * SpellPower))
 		end;
 	};
 	[L["Healing Wave"]] = {
 		[1] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(3,14)
-			local pMod = 2*talentRank/100 + 1
-			return (40*pMod+(((1.5/3.5) * SpellPower)*0.22))
+			return (40+(((1.5/3.5) * SpellPower)*0.22))
 		end;
 		[2] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(3,14)
-			local pMod = 2*talentRank/100 + 1
-			return (72*pMod+(((2/3.5) * SpellPower)*0.38))
+			return (72+(((2/3.5) * SpellPower)*0.38))
 		end;
 		[3] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(3,14)
-			local pMod = 2*talentRank/100 + 1
-			return (143*pMod+(((2.5/3.5) * SpellPower)*0.446))
+			return (143+(((2.5/3.5) * SpellPower)*0.446))
 		end;
 		[4] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(3,14)
-			local pMod = 2*talentRank/100 + 1
-			return (293*pMod+(((3/3.5) * SpellPower)*0.7))
+			return (293+(((3/3.5) * SpellPower)*0.7))
 		end;
 		[5] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(3,14)
-			local pMod = 2*talentRank/100 + 1
-			return (409*pMod+((3/3.5) * SpellPower))
+			return (409+((3/3.5) * SpellPower))
 		end;
 		[6] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(3,14)
-			local pMod = 2*talentRank/100 + 1
-			return (580*pMod+((3/3.5) * SpellPower))
+			return (580+((3/3.5) * SpellPower))
 		end;
 		[7] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(3,14)
-			local pMod = 2*talentRank/100 + 1
-			return (798*pMod+((3/3.5) * SpellPower))
+			return (798+((3/3.5) * SpellPower))
 		end;
 		[8] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(3,14)
-			local pMod = 2*talentRank/100 + 1
-			return (1093*pMod+((3/3.5) * SpellPower))
+			return (1093+((3/3.5) * SpellPower))
 		end;
 		[9] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(3,14)
-			local pMod = 2*talentRank/100 + 1
-			return (1465*pMod+((3/3.5) * SpellPower))
+			return (1465+((3/3.5) * SpellPower))
 		end;
 		[10] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(3,14)
-			local pMod = 2*talentRank/100 + 1
-			return (1736*pMod+((3/3.5) * SpellPower))
+			return (1736+((3/3.5) * SpellPower))
 		end;
 	};
 	[L["Lesser Healing Wave"]] = {
@@ -674,9 +655,7 @@ HealComm.Spells = {
 					tp = 80
 				end
 			end
-			local _,_,_,_,talentRank,_ = GetTalentInfo(3,14)
-			local pMod = 2*talentRank/100 + 1
-			return (175*pMod+tp+((1.5/3.5) * SpellPower))
+			return (175+tp+((1.5/3.5) * SpellPower))
 		end;
 		[2] = function (SpellPower)
 			local tp = 0
@@ -689,9 +668,7 @@ HealComm.Spells = {
 					tp = 80
 				end
 			end
-			local _,_,_,_,talentRank,_ = GetTalentInfo(3,14)
-			local pMod = 2*talentRank/100 + 1
-			return (265*pMod+tp+((1.5/3.5) * SpellPower))
+			return (265+tp+((1.5/3.5) * SpellPower))
 		end;
 		[3] = function (SpellPower)
 			local tp = 0
@@ -704,9 +681,7 @@ HealComm.Spells = {
 					tp = 80
 				end
 			end
-			local _,_,_,_,talentRank,_ = GetTalentInfo(3,14)
-			local pMod = 2*talentRank/100 + 1
-			return (360*pMod+tp+((1.5/3.5) * SpellPower))
+			return (360+tp+((1.5/3.5) * SpellPower))
 		end;
 		[4] = function (SpellPower)
 			local tp = 0
@@ -719,9 +694,7 @@ HealComm.Spells = {
 					tp = 80
 				end
 			end
-			local _,_,_,_,talentRank,_ = GetTalentInfo(3,14)
-			local pMod = 2*talentRank/100 + 1
-			return (487*pMod+tp+((1.5/3.5) * SpellPower))
+			return (487+tp+((1.5/3.5) * SpellPower))
 		end;
 		[5] = function (SpellPower)
 			local tp = 0
@@ -734,9 +707,7 @@ HealComm.Spells = {
 					tp = 80
 				end
 			end
-			local _,_,_,_,talentRank,_ = GetTalentInfo(3,14)
-			local pMod = 2*talentRank/100 + 1
-			return (669*pMod+tp+((1.5/3.5) * SpellPower))
+			return (669+tp+((1.5/3.5) * SpellPower))
 		end;
 		[6] = function (SpellPower)
 			local tp = 0
@@ -749,330 +720,322 @@ HealComm.Spells = {
 					tp = 80
 				end
 			end
-			local _,_,_,_,talentRank,_ = GetTalentInfo(3,14)
-			local pMod = 2*talentRank/100 + 1
-			return (881*pMod+tp+((1.5/3.5) * SpellPower))
+			return (881+tp+((1.5/3.5) * SpellPower))
 		end;
 	};
 	[L["Chain Heal"]] = {
 		[1] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(3,14)
-			local pMod = 2*talentRank/100 + 1
-			return (344*pMod+((2.5/3.5) * SpellPower))
+			return (344+((2.5/3.5) * SpellPower))
 		end;
 		[2] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(3,14)
-			local pMod = 2*talentRank/100 + 1
-			return (435*pMod+((2.5/3.5) * SpellPower))
+			return (435+((2.5/3.5) * SpellPower))
 		end;
 		[3] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(3,14)
-			local pMod = 2*talentRank/100 + 1
-			return (591*pMod+((2.5/3.5) * SpellPower))
+			return (591+((2.5/3.5) * SpellPower))
 		end;
 	};
 	[L["Lesser Heal"]] = {
 		[1] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(2,14)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(2,12)
 			local _,Spirit,_,_ = UnitStat("player",5)
 			local sgMod = Spirit * 5*talentRank/100
-			local _,_,_,_,talentRank2,_ = GetTalentInfo(2,15)
-			local shMod = 2*talentRank2/100 + 1
+			local _,_,_,_,talentRank2,_ = GetTalentInfo(2,16)
+			local shMod = 6*talentRank2/100 + 1
 			return (52*shMod+((1.5/3.5) * (SpellPower+sgMod))*0.19)
 		end;
 		[2] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(2,14)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(2,12)
 			local _,Spirit,_,_ = UnitStat("player",5)
 			local sgMod = Spirit * 5*talentRank/100
-			local _,_,_,_,talentRank2,_ = GetTalentInfo(2,15)
-			local shMod = 2*talentRank2/100 + 1
+			local _,_,_,_,talentRank2,_ = GetTalentInfo(2,16)
+			local shMod = 6*talentRank2/100 + 1
 			return (79*shMod+((2/3.5) * (SpellPower+sgMod))*0.34)
 		end;
 		[3] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(2,14)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(2,12)
 			local _,Spirit,_,_ = UnitStat("player",5)
 			local sgMod = Spirit * 5*talentRank/100
-			local _,_,_,_,talentRank2,_ = GetTalentInfo(2,15)
-			local shMod = 2*talentRank2/100 + 1
+			local _,_,_,_,talentRank2,_ = GetTalentInfo(2,16)
+			local shMod = 6*talentRank2/100 + 1
 			return (147*shMod+((2.5/3.5) * (SpellPower+sgMod))*0.6)
 		end;
 	};
 	[L["Heal"]] = {
 		[1] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(2,14)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(2,12)
 			local _,Spirit,_,_ = UnitStat("player",5)
 			local sgMod = Spirit * 5*talentRank/100
-			local _,_,_,_,talentRank2,_ = GetTalentInfo(2,15)
-			local shMod = 2*talentRank2/100 + 1
+			local _,_,_,_,talentRank2,_ = GetTalentInfo(2,16)
+			local shMod = 6*talentRank2/100 + 1
 			return (319*shMod+((3/3.5) * (SpellPower+sgMod))*0.586)
 		end;
 		[2] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(2,14)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(2,12)
 			local _,Spirit,_,_ = UnitStat("player",5)
 			local sgMod = Spirit * 5*talentRank/100
-			local _,_,_,_,talentRank2,_ = GetTalentInfo(2,15)
-			local shMod = 2*talentRank2/100 + 1
+			local _,_,_,_,talentRank2,_ = GetTalentInfo(2,16)
+			local shMod = 6*talentRank2/100 + 1
 			return (471*shMod+((3/3.5) * (SpellPower+sgMod)))
 		end;
 		[3] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(2,14)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(2,12)
 			local _,Spirit,_,_ = UnitStat("player",5)
 			local sgMod = Spirit * 5*talentRank/100
-			local _,_,_,_,talentRank2,_ = GetTalentInfo(2,15)
-			local shMod = 2*talentRank2/100 + 1
+			local _,_,_,_,talentRank2,_ = GetTalentInfo(2,16)
+			local shMod = 6*talentRank2/100 + 1
 			return (610*shMod+((3/3.5) * (SpellPower+sgMod)))
 		end;
 		[4] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(2,14)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(2,12)
 			local _,Spirit,_,_ = UnitStat("player",5)
 			local sgMod = Spirit * 5*talentRank/100
-			local _,_,_,_,talentRank2,_ = GetTalentInfo(2,15)
-			local shMod = 2*talentRank2/100 + 1
+			local _,_,_,_,talentRank2,_ = GetTalentInfo(2,16)
+			local shMod = 6*talentRank2/100 + 1
 			return (759*shMod+((3/3.5) * (SpellPower+sgMod)))
 		end;
 	};
 	[L["Flash Heal"]] = {
 		[1] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(2,14)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(2,12)
 			local _,Spirit,_,_ = UnitStat("player",5)
 			local sgMod = Spirit * 5*talentRank/100
-			local _,_,_,_,talentRank2,_ = GetTalentInfo(2,15)
-			local shMod = 2*talentRank2/100 + 1
+			local _,_,_,_,talentRank2,_ = GetTalentInfo(2,16)
+			local shMod = 6*talentRank2/100 + 1
 			return (216*shMod+((1.5/3.5) * (SpellPower+sgMod)))
 		end;
 		[2] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(2,14)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(2,12)
 			local _,Spirit,_,_ = UnitStat("player",5)
 			local sgMod = Spirit * 5*talentRank/100
-			local _,_,_,_,talentRank2,_ = GetTalentInfo(2,15)
-			local shMod = 2*talentRank2/100 + 1
+			local _,_,_,_,talentRank2,_ = GetTalentInfo(2,16)
+			local shMod = 6*talentRank2/100 + 1
 			return (287*shMod+((1.5/3.5) * (SpellPower+sgMod)))
 		end;
 		[3] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(2,14)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(2,12)
 			local _,Spirit,_,_ = UnitStat("player",5)
 			local sgMod = Spirit * 5*talentRank/100
-			local _,_,_,_,talentRank2,_ = GetTalentInfo(2,15)
-			local shMod = 2*talentRank2/100 + 1
+			local _,_,_,_,talentRank2,_ = GetTalentInfo(2,16)
+			local shMod = 6*talentRank2/100 + 1
 			return (361*shMod+((1.5/3.5) * (SpellPower+sgMod)))
 		end;
 		[4] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(2,14)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(2,12)
 			local _,Spirit,_,_ = UnitStat("player",5)
 			local sgMod = Spirit * 5*talentRank/100
-			local _,_,_,_,talentRank2,_ = GetTalentInfo(2,15)
-			local shMod = 2*talentRank2/100 + 1
+			local _,_,_,_,talentRank2,_ = GetTalentInfo(2,16)
+			local shMod = 6*talentRank2/100 + 1
 			return (440*shMod+((1.5/3.5) * (SpellPower+sgMod)))
 		end;
 		[5] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(2,14)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(2,12)
 			local _,Spirit,_,_ = UnitStat("player",5)
 			local sgMod = Spirit * 5*talentRank/100
-			local _,_,_,_,talentRank2,_ = GetTalentInfo(2,15)
-			local shMod = 2*talentRank2/100 + 1
+			local _,_,_,_,talentRank2,_ = GetTalentInfo(2,16)
+			local shMod = 6*talentRank2/100 + 1
 			return (568*shMod+((1.5/3.5) * (SpellPower+sgMod)))
 		end;
 		[6] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(2,14)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(2,12)
 			local _,Spirit,_,_ = UnitStat("player",5)
 			local sgMod = Spirit * 5*talentRank/100
-			local _,_,_,_,talentRank2,_ = GetTalentInfo(2,15)
-			local shMod = 2*talentRank2/100 + 1
+			local _,_,_,_,talentRank2,_ = GetTalentInfo(2,16)
+			local shMod = 6*talentRank2/100 + 1
 			return (705*shMod+((1.5/3.5) * (SpellPower+sgMod)))
 		end;
 		[7] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(2,14)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(2,12)
 			local _,Spirit,_,_ = UnitStat("player",5)
 			local sgMod = Spirit * 5*talentRank/100
-			local _,_,_,_,talentRank2,_ = GetTalentInfo(2,15)
-			local shMod = 2*talentRank2/100 + 1
+			local _,_,_,_,talentRank2,_ = GetTalentInfo(2,16)
+			local shMod = 6*talentRank2/100 + 1
 			return (886*shMod+((1.5/3.5) * (SpellPower+sgMod)))
 		end;
 	};
 	[L["Greater Heal"]] = {
 		[1] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(2,14)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(2,12)
 			local _,Spirit,_,_ = UnitStat("player",5)
 			local sgMod = Spirit * 5*talentRank/100
-			local _,_,_,_,talentRank2,_ = GetTalentInfo(2,15)
-			local shMod = 2*talentRank2/100 + 1
+			local _,_,_,_,talentRank2,_ = GetTalentInfo(2,16)
+			local shMod = 6*talentRank2/100 + 1
 			return (957*shMod+((3/3.5) * (SpellPower+sgMod)))
 		end;
 		[2] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(2,14)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(2,12)
 			local _,Spirit,_,_ = UnitStat("player",5)
 			local sgMod = Spirit * 5*talentRank/100
-			local _,_,_,_,talentRank2,_ = GetTalentInfo(2,15)
-			local shMod = 2*talentRank2/100 + 1
+			local _,_,_,_,talentRank2,_ = GetTalentInfo(2,16)
+			local shMod = 6*talentRank2/100 + 1
 			return (1220*shMod+((3/3.5) * (SpellPower+sgMod)))
 		end;
 		[3] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(2,14)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(2,12)
 			local _,Spirit,_,_ = UnitStat("player",5)
 			local sgMod = Spirit * 5*talentRank/100
-			local _,_,_,_,talentRank2,_ = GetTalentInfo(2,15)
-			local shMod = 2*talentRank2/100 + 1
+			local _,_,_,_,talentRank2,_ = GetTalentInfo(2,16)
+			local shMod = 6*talentRank2/100 + 1
 			return (1524*shMod+((3/3.5) * (SpellPower+sgMod)))
 		end;
 		[4] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(2,14)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(2,12)
 			local _,Spirit,_,_ = UnitStat("player",5)
 			local sgMod = Spirit * 5*talentRank/100
-			local _,_,_,_,talentRank2,_ = GetTalentInfo(2,15)
-			local shMod = 2*talentRank2/100 + 1
+			local _,_,_,_,talentRank2,_ = GetTalentInfo(2,16)
+			local shMod = 6*talentRank2/100 + 1
 			return (1903*shMod+((3/3.5) * (SpellPower+sgMod)))
 		end;
 		[5] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(2,14)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(2,12)
 			local _,Spirit,_,_ = UnitStat("player",5)
 			local sgMod = Spirit * 5*talentRank/100
-			local _,_,_,_,talentRank2,_ = GetTalentInfo(2,15)
-			local shMod = 2*talentRank2/100 + 1
+			local _,_,_,_,talentRank2,_ = GetTalentInfo(2,16)
+			local shMod = 6*talentRank2/100 + 1
 			return (2081*shMod+((3/3.5) * (SpellPower+sgMod)))
 		end;
 	};
 	[L["Prayer of Healing"]] = {
 		[1] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(2,14)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(2,12)
 			local _,Spirit,_,_ = UnitStat("player",5)
 			local sgMod = Spirit * 5*talentRank/100
-			local _,_,_,_,talentRank2,_ = GetTalentInfo(2,15)
-			local shMod = 2*talentRank2/100 + 1
+			local _,_,_,_,talentRank2,_ = GetTalentInfo(2,16)
+			local shMod = 6*talentRank2/100 + 1
 			return (311*shMod+((3/3.5/3) * (SpellPower+sgMod)))
 		end;
 		[2] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(2,14)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(2,12)
 			local _,Spirit,_,_ = UnitStat("player",5)
 			local sgMod = Spirit * 5*talentRank/100
-			local _,_,_,_,talentRank2,_ = GetTalentInfo(2,15)
-			local shMod = 2*talentRank2/100 + 1
+			local _,_,_,_,talentRank2,_ = GetTalentInfo(2,16)
+			local shMod = 6*talentRank2/100 + 1
 			return (460*shMod+((3/3.5/3) * (SpellPower+sgMod)))
 		end;
 		[3] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(2,14)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(2,12)
 			local _,Spirit,_,_ = UnitStat("player",5)
 			local sgMod = Spirit * 5*talentRank/100
-			local _,_,_,_,talentRank2,_ = GetTalentInfo(2,15)
-			local shMod = 2*talentRank2/100 + 1
+			local _,_,_,_,talentRank2,_ = GetTalentInfo(2,16)
+			local shMod = 6*talentRank2/100 + 1
 			return (676*shMod+((3/3.5/3) * (SpellPower+sgMod)))
 		end;
 		[4] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(2,14)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(2,12)
 			local _,Spirit,_,_ = UnitStat("player",5)
 			local sgMod = Spirit * 5*talentRank/100
-			local _,_,_,_,talentRank2,_ = GetTalentInfo(2,15)
-			local shMod = 2*talentRank2/100 + 1
+			local _,_,_,_,talentRank2,_ = GetTalentInfo(2,16)
+			local shMod = 6*talentRank2/100 + 1
 			return (965*shMod+((3/3.5/3) * (SpellPower+sgMod)))
 		end;
 		[5] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(2,14)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(2,12)
 			local _,Spirit,_,_ = UnitStat("player",5)
 			local sgMod = Spirit * 5*talentRank/100
-			local _,_,_,_,talentRank2,_ = GetTalentInfo(2,15)
-			local shMod = 2*talentRank2/100 + 1
+			local _,_,_,_,talentRank2,_ = GetTalentInfo(2,16)
+			local shMod = 6*talentRank2/100 + 1
 			return (1070*shMod+((3/3.5/3) * (SpellPower+sgMod)))
 		end;
 	};
 	[L["Healing Touch"]] = {
 		[1] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(3,12)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(3,9)
 			local gnMod = 2*talentRank/100 + 1
 			return (43*gnMod+((1.5/3.5) * SpellPower * (1-((20-4)*0.0375))))
 		end;
 		[2] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(3,12)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(3,9)
 			local gnMod = 2*talentRank/100 + 1
 			return (101*gnMod+((2/3.5) * SpellPower * (1-((20-13)*0.0375))))
 		end;
 		[3] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(3,12)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(3,9)
 			local gnMod = 2*talentRank/100 + 1
 			return (220*gnMod+((2.5/3.5) * SpellPower))
 		end;
 		[4] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(3,12)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(3,9)
 			local gnMod = 2*talentRank/100 + 1
 			return (435*gnMod+((3/3.5) * SpellPower))
 		end;
 		[5] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(3,12)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(3,9)
 			local gnMod = 2*talentRank/100 + 1
 			return ((634*gnMod)+SpellPower)
 		end;
 		[6] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(3,12)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(3,9)
 			local gnMod = 2*talentRank/100 + 1
 			return ((819*gnMod)+SpellPower)
 		end;
 		[7] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(3,12)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(3,9)
 			local gnMod = 2*talentRank/100 + 1
 			return ((1029*gnMod)+SpellPower)
 		end;
 		[8] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(3,12)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(3,9)
 			local gnMod = 2*talentRank/100 + 1
 			return ((1314*gnMod)+SpellPower)
 		end;
 		[9] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(3,12)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(3,9)
 			local gnMod = 2*talentRank/100 + 1
 			return ((1657*gnMod)+SpellPower)
 		end;
 		[10] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(3,12)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(3,9)
 			local gnMod = 2*talentRank/100 + 1
 			return ((2061*gnMod)+SpellPower)
 		end;
 		[11] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(3,12)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(3,9)
 			local gnMod = 2*talentRank/100 + 1
 			return ((2473*gnMod)+SpellPower)
 		end;
 	};
 	[L["Regrowth"]] = {
 		[1] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(3,12)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(3,9)
 			local gnMod = 2*talentRank/100 + 1
 			return ((91*gnMod)+(((2/3.5)*SpellPower)*0.5*0.38))
 		end;
 		[2] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(3,12)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(3,9)
 			local gnMod = 2*talentRank/100 + 1
 			return ((177*gnMod)+(((2/3.5)*SpellPower)*0.5*0.513))
 		end;
 		[3] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(3,12)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(3,9)
 			local gnMod = 2*talentRank/100 + 1
 			return ((258*gnMod)+(((2/3.5)*SpellPower)*0.5))
 		end;
 		[4] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(3,12)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(3,9)
 			local gnMod = 2*talentRank/100 + 1
 			return ((340*gnMod)+(((2/3.5)*SpellPower)*0.5))
 		end;
 		[5] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(3,12)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(3,9)
 			local gnMod = 2*talentRank/100 + 1
 			return ((432*gnMod)+(((2/3.5)*SpellPower)*0.5))
 		end;
 		[6] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(3,12)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(3,9)
 			local gnMod = 2*talentRank/100 + 1
 			return ((544*gnMod)+(((2/3.5)*SpellPower)*0.5))
 		end;
 		[7] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(3,12)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(3,9)
 			local gnMod = 2*talentRank/100 + 1
 			return ((686*gnMod)+(((2/3.5)*SpellPower)*0.5))
 		end;
 		[8] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(3,12)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(3,9)
 			local gnMod = 2*talentRank/100 + 1
 			return ((858*gnMod)+(((2/3.5)*SpellPower)*0.5))
 		end;
 		[9] = function (SpellPower)
-			local _,_,_,_,talentRank,_ = GetTalentInfo(3,12)
+			local _,_,_,_,talentRank,_ = GetTalentInfo(3,9)
 			local gnMod = 2*talentRank/100 + 1
 			return ((1062*gnMod)+(((2/3.5)*SpellPower)*0.5))
 		end;
@@ -1104,7 +1067,7 @@ local function strsplit(pString, pPattern)
 		s, e, cap = strfind(pString, fpat, last_end)
 	end
 	if last_end <= strlen(pString) then
-		cap = strfind(pString, last_end)
+		_,_,cap = strfind(pString, last_end)
 		table.insert(Table, cap)
 	end
 	return Table
@@ -1129,7 +1092,7 @@ HealComm.Buffs = {
 	[L["Essence of Sapphiron"]] = {amount = 130, mod = 0, icon = "Interface\\Icons\\Inv_Trinket_Naxxramas06"};
 	[L["The Eye of the Dead"]] = {amount = 450, mod = 0, icon = "Interface\\Icons\\Inv_Trinket_Naxxramas01"}
 }
-	
+
 HealComm.Debuffs = {
 	[L["Mortal Strike"]] = {amount = 0, mod = 0.5, icon = "Interface\\Icons\\Ability_Warrior_SavageBlow"};
 	[L["Wound Poison"]] = {amount = -135, mod = 0, icon = "Interface\\Icons\\Inv_Misc_Herb_16"};
@@ -1141,7 +1104,7 @@ HealComm.Debuffs = {
 	[L["Blood Fury"]] = {amount = 0, mod = 0.5, icon = "Interface\\Icons\\Ability_Rogue_FeignDeath"};
 	[L["Necrotic Aura"]] = {amount = 0, mod = 1, icon = "Interface\\Icons\\Ability_Creature_Disease_05"}
 }
-	
+
 local function getSetBonus()
 	healcommTip:SetInventoryItem("player", 1)
 	local text = "healcommTipTextLeft"..(healcommTip:NumLines() or 1)
@@ -1151,13 +1114,27 @@ local function getSetBonus()
 	else
 		return nil
 	end
-	if text == L["Set: Increases the duration of your Rejuvenation spell by 3 sec."] or text == L["Set: Increases the duration of your Renew spell by 3 sec."] then
+	if text == L["Set: Increases the duration of your Rejuvenation spell by 2 sec."] or text == L["Set: Increases the duration of your Renew spell by 3 sec."] then
 		return true
 	else
 		return nil
 	end
 end
-	
+
+-- Turtle WoW mainhand item that removes 1 tick from Renew/Rejuvenation max duration
+local function getHotTickReduction(spell)
+	local link = GetInventoryItemLink("player", 16)
+	if not link then return 0 end
+	local _, _, itemId = string.find(link, "item:(%d+)")
+	if itemId ~= "33268" then return 0 end
+	if spell == L["Renew"] then
+		return 3
+	elseif spell == L["Rejuvenation"] then
+		return 2
+	end
+	return 0
+end
+
 function HealComm:GetBuffSpellPower()
 	local Spellpower = 0
 	local healmod = 1
@@ -1224,7 +1201,7 @@ function HealComm:GetUnitSpellPower(unit, spell)
 		end
 	end
 	return targetpower, targetmod
-end			
+end
 
 function HealComm:UNIT_CASTEVENT(caster,target,action,spell_id,cast_time)
 	if caster ~= player_guid then return end
@@ -1363,16 +1340,43 @@ function HealComm:SPELLCAST_START(spell,cast_time)
 		local Bonus = Bonus + buffpower
 		local amount = ((math.floor(self.Spells[self.SpellCastInfo[1]][tonumber(self.SpellCastInfo[2])](Bonus))+targetpower)*buffmod*targetmod)
 		if spell == L["Prayer of Healing"] then
-			local targets = {UnitName("player")}
-			local targetsstring = UnitName("player").."/"
+		local group_hits = {}
+		local hit = false
+		if GetNumRaidMembers() > 0 then
+			for g_ix,group in pairs(RAID_SUBGROUP_LISTS) do
+				hit = false
+				for i=1,5 do
+					local raidId = group[i]
+					if raidId then
+						local rid = "raid"..raidId
+						local rid_pet = "raid"..raidId.."pet"
+						group_hits[i] = UnitName(rid)
+						if UnitIsUnit("mouseover",rid) or UnitIsUnit("mouseover",rid_pet) then
+							hit = true
+						end
+					else
+						group_hits[i] = ""
+					end
+				end
+				if hit then break end
+			end
+		else
+			group_hits[1] = UnitName("player")
+			if UnitIsUnit("mouseover","player") or UnitIsUnit("mouseover","pet") then hit = true end
 			for i=1,4 do
-				if CheckInteractDistance("party"..i, 4) then
-					table.insert(targets, i ,UnitName("party"..i))
-					targetsstring = targetsstring..UnitName("party"..i).."/"
+				if UnitExists("party"..i) then
+					group_hits[i+1] = UnitName("party"..i)
+					if UnitIsUnit("mouseover","party"..i) or UnitIsUnit("mouseover","party"..i.."pet") then hit = true end
+				else
+					group_hits[i+1] = ""
 				end
 			end
-			self:SendAddonMessage("GrpHeal/"..amount.."/"..cast_time.."/"..targetsstring)
-			self:startGrpHeal(UnitName("player"), amount, cast_time, targets[1], targets[2], targets[3], targets[4], targets[5])
+		end
+		if hit then
+			local targetstring = table.concat(group_hits,"/")
+			self:SendAddonMessage("GrpHeal/"..amount.."/"..cast_time.."/"..targetstring.."/")
+			self:startGrpHeal(UnitName("player"), amount, cast_time, group_hits[1], group_hits[2], group_hits[3], group_hits[4], group_hits[5])
+		end
 		else
 			self:SendAddonMessage("Heal/"..self.SpellCastInfo[3].."/"..amount.."/"..cast_time.."/")
 			self:startHeal(UnitName("player"), self.SpellCastInfo[3], amount, cast_time)
@@ -1423,6 +1427,18 @@ function HealComm:SPELLCAST_DELAYED()
 	end
 end
 
+function HealComm:ScheduleHotExpiry(target, key, dur)
+	local unit = roster:GetUnitIDFromName(target)
+	if unit then
+		self:ScheduleEvent("HealComm_HotExpiry_"..target..key, function()
+			if self.Hots[target] then
+				self.Hots[target][key] = nil
+			end
+			self:TriggerEvent("HealComm_Hotupdate", roster:GetUnitIDFromName(target), key)
+		end, dur)
+	end
+end
+
 function HealComm:TriggerRegrowthHot()
 	local dur = 21
 	self:SendAddonMessage("Regr/"..self.savetarget.."/"..dur.."/")
@@ -1435,6 +1451,7 @@ function HealComm:TriggerRegrowthHot()
 	self.Hots[self.savetarget]["Regr"].start = GetTime()
 	self.Hots[self.savetarget]["Regr"].dur = dur
 	self:TriggerEvent("HealComm_Hotupdate", roster:GetUnitIDFromName(self.savetarget), "Regrowth")
+	self:ScheduleHotExpiry(self.savetarget, "Regr", dur)
 end
 
 function HealComm:SPELLCAST_STOP()
@@ -1442,7 +1459,12 @@ function HealComm:SPELLCAST_STOP()
 	local targetUnit = roster:GetUnitIDFromName(self.SpellCastInfo[3])
 	if targetUnit then
 		if self.SpellCastInfo[1] == L["Renew"] then
-			local dur = getSetBonus() and 18 or 15
+			local _,_,_,_,talentRank,_ = GetTalentInfo(2,10)
+			local dur = 15
+			if talentRank > 0 then
+				dur = 18
+			end
+			dur = dur - getHotTickReduction(L["Renew"])
 			self:SendAddonMessage("Renew/"..self.SpellCastInfo[3].."/"..dur.."/")
 			if not self.Hots[self.SpellCastInfo[3]] then
 				self.Hots[self.SpellCastInfo[3]] = {}
@@ -1453,8 +1475,10 @@ function HealComm:SPELLCAST_STOP()
 			self.Hots[self.SpellCastInfo[3]]["Renew"].start = GetTime()
 			self.Hots[self.SpellCastInfo[3]]["Renew"].dur = dur
 			self:TriggerEvent("HealComm_Hotupdate", targetUnit, "Renew")
+			self:ScheduleHotExpiry(self.SpellCastInfo[3], "Renew", dur)
 		elseif self.SpellCastInfo[1] == L["Rejuvenation"] then
-			local dur = getSetBonus() and 15 or 12
+			local dur = getSetBonus() and 14 or 12
+			dur = dur - getHotTickReduction(L["Rejuvenation"])
 			self:SendAddonMessage("Reju/"..self.SpellCastInfo[3].."/"..dur.."/")
 			if not self.Hots[self.SpellCastInfo[3]] then
 				self.Hots[self.SpellCastInfo[3]] = {}
@@ -1465,6 +1489,7 @@ function HealComm:SPELLCAST_STOP()
 			self.Hots[self.SpellCastInfo[3]]["Reju"].start = GetTime()
 			self.Hots[self.SpellCastInfo[3]]["Reju"].dur = dur
 			self:TriggerEvent("HealComm_Hotupdate", targetUnit, "Rejuvenation")
+			self:ScheduleHotExpiry(self.SpellCastInfo[3], "Reju", dur)
 		elseif self.SpellCastInfo[1] == L["Regrowth"] then
 			self.savetarget = self.SpellCastInfo[3]
 			self:ScheduleEvent("TriggerRegrowthHot", self.TriggerRegrowthHot, 0.3, self)
@@ -1507,6 +1532,7 @@ function HealComm:CHAT_MSG_ADDON()
 			self.Hots[result[2]]["Renew"].start = GetTime()
 			local targetUnit = roster:GetUnitIDFromName(result[2])
 			self:TriggerEvent("HealComm_Hotupdate", targetUnit, "Renew")
+			self:ScheduleHotExpiry(result[2], "Renew", tonumber(result[3]))
 		elseif result[1] == "Reju" then
 			if not self.Hots[result[2]] then
 				self.Hots[result[2]] = {}
@@ -1518,6 +1544,7 @@ function HealComm:CHAT_MSG_ADDON()
 			self.Hots[result[2]]["Reju"].start = GetTime()
 			local targetUnit = roster:GetUnitIDFromName(result[2])
 			self:TriggerEvent("HealComm_Hotupdate", targetUnit, "Rejuvenation")
+			self:ScheduleHotExpiry(result[2], "Reju", tonumber(result[3]))
 		elseif result[1] == "Regr" then
 			if not self.Hots[result[2]] then
 				self.Hots[result[2]] = {}
@@ -1535,30 +1562,52 @@ end
 
 function HealComm:UNIT_AURA()
 	local name = UnitName(arg1)
-	if self.Hots[name] and (self.Hots[name]["Regr"] or self.Hots[name]["Reju"] or self.Hots[name]["Renew"]) then
-		local regr,reju,renew
-		for i=1,32 do
-			if not UnitBuff(arg1,i) then
-				break
-			end
-			healcommTip:ClearLines()
-			healcommTip:SetUnitBuff(arg1,i)
-			regr = regr or healcommTipTextLeft1:GetText() == L["Regrowth"]
-			reju = reju or healcommTipTextLeft1:GetText() == L["Rejuvenation"]
-			renew = renew or healcommTipTextLeft1:GetText() == L["Renew"]
-		end
-		if not regr then
+	if self.Hots[name] then
+		if self.Hots[name]["Regr"] and not self:getRegrTime(arg1) then
 			self.Hots[name]["Regr"] = nil
 			self:TriggerEvent("HealComm_Hotupdate", arg1, "Regrowth")
 		end
-		if not reju then
+		if self.Hots[name]["Reju"] and not self:getRejuTime(arg1) then
 			self.Hots[name]["Reju"] = nil
 			self:TriggerEvent("HealComm_Hotupdate", arg1, "Rejuvenation")
 		end
-		if not renew then
+		if self.Hots[name]["Renew"] and not self:getRenewTime(arg1) then
 			self.Hots[name]["Renew"] = nil
 			self:TriggerEvent("HealComm_Hotupdate", arg1, "Renew")
-		end			
+		end
+	end
+end
+
+-- move all these kind of hot checks to one table later on
+local function findHotFade(msg)
+	if string.find(msg, L["Regrowth"]) then return L["Regrowth"], "Regr"
+	elseif string.find(msg, L["Rejuvenation"]) then return L["Rejuvenation"], "Reju"
+	elseif string.find(msg, L["Renew"]) then return L["Renew"], "Renew"
+	end
+end
+
+function HealComm:CHAT_MSG_SPELL_AURA_GONE_OTHER()
+	local spell, key = findHotFade(arg1)
+	if not key then return end
+	for name, hots in pairs(self.Hots) do
+		if hots[key] and string.find(arg1, name) then
+			local unit = roster:GetUnitIDFromName(name)
+			if unit then
+				hots[key] = nil
+				self:TriggerEvent("HealComm_Hotupdate", unit, spell)
+				return
+			end
+		end
+	end
+end
+
+function HealComm:CHAT_MSG_SPELL_AURA_GONE_SELF()
+	local spell, key = findHotFade(arg1)
+	if not key then return end
+	local name = UnitName("player")
+	if self.Hots[name] and self.Hots[name][key] then
+		self.Hots[name][key] = nil
+		self:TriggerEvent("HealComm_Hotupdate", "player", spell)
 	end
 end
 
@@ -1573,7 +1622,7 @@ function HealComm:getRegrTime(unit)
 		return
 	end
 end
-	
+
 function HealComm:getRejuTime(unit)
 	if unit == UNKNOWNOBJECT or unit == UKNOWNBEING then
 		return
@@ -1655,22 +1704,22 @@ end
 
 function HealComm:CastSpell(spellId, spellbookTabNum)
 	self.hooks.CastSpell(spellId, spellbookTabNum)
-	
+
 	if self.failed or (self.CurrentSpellName and not SpellIsTargeting()) then
 		self.failed = nil
 		return
 	end
-	
+
 	local spellName, rank = GetSpellName(spellId, spellbookTabNum)
 	_,_,rank = string.find(rank,"(%d+)")
-	
+
 	if not (self.Spells[spellName] or Resurrections[spellName] or Hots[spellName]) then return end
 
 	self.CurrentSpellName = spellName
 	self.CurrentSpellRank = rank
 	if not SpellIsTargeting() then
 		if ( UnitIsVisible("target") and UnitIsConnected("target") and UnitCanAssist("player", "target") ) then
-			-- Spell is being cast on the current target.  
+			-- Spell is being cast on the current target.
 			if UnitIsPlayer("target") then
 				self:ProcessSpellCast("target")
 			end
@@ -1682,14 +1731,14 @@ end
 
 function HealComm:CastSpellByName(spellName, onSelf)
 	self.hooks.CastSpellByName(spellName, onSelf)
-	
+
 	if self.failed then
 		self.failed = nil
 		return
 	end
 
 	if (self.CurrentSpellName and not SpellIsTargeting()) or (GetCVar("AutoSelfCast") == "0" and onSelf ~= 1 and not SpellIsTargeting() and not (UnitExists("target") and UnitCanAssist("player", "target"))) then return end
-	
+
 	local _,_,rank = string.find(spellName,"(%d+)")
 	local _, _, spellName = string.find(spellName, "^([^%(]+)")
 	spellName = string.lower(spellName)
@@ -1718,7 +1767,7 @@ function HealComm:CastSpellByName(spellName, onSelf)
 		if not (self.Spells[spellName] or Resurrections[spellName] or Hots[spellName]) then return end
 		self.CurrentSpellName = spellName
 		self.CurrentSpellRank = rank
-		
+
 		if not SpellIsTargeting() then
 			if UnitIsVisible("target") and UnitIsConnected("target") and UnitCanAssist("player", "target") and onSelf ~= 1 then
 				if UnitIsPlayer("target") then
@@ -1751,22 +1800,22 @@ function HealComm:UseAction(slot, checkCursor, onSelf)
 	healcommTip:ClearLines()
 	healcommTip:SetAction(slot)
 	local spellName = healcommTipTextLeft1:GetText()
-	
+
 	self.hooks.UseAction(slot, checkCursor, onSelf)
-	
+
 	-- Test to see if this is a macro
 	if self.failed or GetActionText(slot) or (self.CurrentSpellName and not SpellIsTargeting()) or not (self.Spells[spellName] or Resurrections[spellName] or Hots[spellName]) then
 		self.failed = nil
 		return
 	end
-	
+
 	self.CurrentSpellName = spellName
 	local rank = healcommTipTextRight1:GetText()
 	if rank then
 		_,_,rank = string.find(rank,"(%d+)")
 	end
 	self.CurrentSpellRank = rank or 1
-	
+
 	if not SpellIsTargeting() then
 		if ( UnitIsVisible("target") and UnitIsConnected("target") and UnitCanAssist("player", "target") and onSelf ~= 1) then
 			-- Spell is being cast on the current target
@@ -1786,7 +1835,7 @@ function HealComm:SpellTargetUnit(unit)
 		shallTargetUnit = true
 	end
 	self.hooks.SpellTargetUnit(unit)
-	
+
 	if ( shallTargetUnit and self.CurrentSpellName and not SpellIsTargeting() ) then
 		if UnitIsPlayer(unit) then
 			self:ProcessSpellCast(unit)
@@ -1820,9 +1869,5 @@ function HealComm:ProcessSpellCast(unit)
 	self.SpellCastInfo[5] = (self.SpellCastInfo[5] or mod)
 end
 
-HealComm.PuppeteerClassicContract = {}
-for _, method in ipairs({"ProcessSpellCast", "SPELLCAST_START", "SPELLCAST_STOP", "SPELLCAST_INTERRUPTED", "SPELLCAST_FAILED", "SPELLCAST_DELAYED"}) do
-    HealComm.PuppeteerClassicContract[method] = HealComm[method]
-end
 AceLibrary:Register(HealComm, MAJOR_VERSION, MINOR_VERSION, activate, nil, external)
 HealComm = nil

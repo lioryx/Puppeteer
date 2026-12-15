@@ -38,6 +38,14 @@ ContextMenu:SetDynamicOptions(function(addOption, level, args)
             self.checked = PuppeteerSettings.IsFrameLocked(gui.FrameGroup.name)
         end)
 
+    addOption("text", "Test Mode",
+        "func", function(self, gui)
+            Puppeteer.ToggleTestMode()
+        end,
+        "initFunc", function(self, gui)
+            self.checked = Puppeteer.IsTestMode()
+        end)
+
     addOption("notCheckable", true,
         "disabled", true)
 
@@ -48,13 +56,75 @@ ContextMenu:SetDynamicOptions(function(addOption, level, args)
 end)
 
 function PTUnitFrameGroup:New(name, environment, units, petGroup, profile, sortByRole)
-    local obj = setmetatable({name = name, environment = environment, uis = {}, units = units, petGroup = petGroup, 
-        profile = profile, sortByRole = sortByRole}, self)
+    local unitIndexMap = {}
+    for i, unit in ipairs(units) do
+        unitIndexMap[unit] = i
+    end
+    local obj = setmetatable({name = name, environment = environment, uis = {}, units = units, unitIndexMap = unitIndexMap,
+        petGroup = petGroup, profile = profile, sortByRole = sortByRole}, self)
     obj:Initialize()
     return obj
 end
 
+function PTUnitFrameGroup:GetTestModeConfig()
+    return Puppeteer.TestModeGroupConfig and Puppeteer.TestModeGroupConfig[self.name]
+end
+
+function PTUnitFrameGroup:GetTestUnitCount()
+    local maxUnits = table.getn(self.units)
+    if maxUnits == 0 then
+        return 0
+    end
+    local config = self:GetTestModeConfig()
+    local profile = self:GetProfile()
+    local count = config and config.count or math.max(profile and profile.MaxUnitsInAxis or 5, 5)
+    if profile then
+        local minX = profile.MinUnitsX or 0
+        local minY = profile.MinUnitsY or 0
+        if minX > 0 or minY > 0 then
+            count = math.max(count, math.max(minX, 1) * math.max(minY, 1))
+        end
+    end
+    return math.min(count, maxUnits)
+end
+
+function PTUnitFrameGroup:IsTestSlot(unit)
+    if not Puppeteer.IsTestMode() then
+        return false
+    end
+    local idx = self.unitIndexMap and self.unitIndexMap[unit]
+    return idx ~= nil and idx <= self:GetTestUnitCount()
+end
+
+function PTUnitFrameGroup:SyncTestMode(regenerate)
+    if not Puppeteer.IsTestMode() then
+        return
+    end
+    local testCount = self:GetTestUnitCount()
+    for i, unit in ipairs(self.units) do
+        local ui = self.uis[unit]
+        if ui then
+            if i <= testCount then
+                if regenerate or not ui.fakeStats or ui.fakeStats.groupName ~= self.name then
+                    ui.fakeStats = PTUnitFrame.GenerateFakeStats(self, i)
+                    if ui:IsFake() then
+                        ui.needsFullUpdate = true
+                    end
+                end
+                ui:Show(true)
+            elseif ui:IsFake() then
+                ui:Hide(true)
+            end
+        end
+    end
+end
+
 function PTUnitFrameGroup:EvaluateShown()
+    if Puppeteer.IsTestMode() then
+        self:Show()
+        self:UpdateUIPositions()
+        return
+    end
     if self:CanShowInEnvironment(Puppeteer.CurrentlyInRaid and "raid" or "party") and self:ShowCondition() then
         self:Show()
         self:UpdateUIPositions()
@@ -137,8 +207,29 @@ function PTUnitFrameGroup:ApplyToplevel()
 end
 
 function PTUnitFrameGroup:UpdateHeaderColor()
-    local opacity = PuppeteerSettings.IsFrameLocked(self.name) and 0.1 or 0.5
-    self.header:SetBackdropColor(0, 0, 0, opacity)
+    local locked = PuppeteerSettings.IsFrameLocked(self.name)
+    local C = PTGuiTheme and PTGuiTheme.Colors
+    if locked then
+        self.header:SetBackdropColor(0.055, 0.055, 0.055, 0.72)
+        if self.headerDivider then
+            local bd = C and C.BORDER_SUBTLE or {0.22, 0.22, 0.22, 0.85}
+            self.headerDivider:SetVertexColor(bd[1], bd[2], bd[3], bd[4] or 0.85)
+        end
+        if self.label then
+            local tc = C and C.TEXT_LABEL or {0.85, 0.85, 0.85}
+            self.label:SetTextColor(tc[1], tc[2], tc[3])
+        end
+    else
+        self.header:SetBackdropColor(0.09, 0.075, 0.05, 0.92)
+        if self.headerDivider then
+            local bd = C and C.BORDER_FOCUS or {0.78, 0.56, 0.25, 1.0}
+            self.headerDivider:SetVertexColor(bd[1], bd[2], bd[3], bd[4] or 1.0)
+        end
+        if self.label then
+            local tc = C and C.ACCENT or {1.0, 0.565, 0.0}
+            self.label:SetTextColor(tc[1], tc[2], tc[3])
+        end
+    end
 end
 
 function PTUnitFrameGroup:Initialize()
@@ -152,7 +243,7 @@ function PTUnitFrameGroup:Initialize()
     local anchor, x, y = PuppeteerSettings.GetFramePosition(self.name)
     container:SetPoint(anchor or "TOPLEFT", UIParent, "TOPLEFT", x or 100, y or -100)
     container:SetBackdrop({bgFile = "Interface\\Buttons\\WHITE8X8"})
-    container:SetBackdropColor(0, 0, 0, self:GetProfile().BackgroundOpacity / 100)
+    container:SetBackdropColor(0.04, 0.04, 0.04, self:GetProfile().BackgroundOpacity / 100)
 
     container:SetScript("OnMouseDown", function()
         local button = arg1
@@ -249,13 +340,24 @@ function PTUnitFrameGroup:Initialize()
     local header = CreateFrame("Frame", "$parentHeader", container)
     self.header = header
     header:SetPoint("TOPLEFT", container, 0, 0)
-    header:SetBackdrop({bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background"})
-    self:UpdateHeaderColor()
+    header:SetBackdrop({bgFile = "Interface\\Buttons\\WHITE8X8"})
+
+    local headerDivider = header:CreateTexture(nil, "ARTWORK")
+    headerDivider:SetTexture("Interface\\Buttons\\WHITE8X8")
+    headerDivider:SetHeight(1)
+    headerDivider:SetPoint("BOTTOMLEFT", header, "BOTTOMLEFT", 0, 0)
+    headerDivider:SetPoint("BOTTOMRIGHT", header, "BOTTOMRIGHT", 0, 0)
+    self.headerDivider = headerDivider
 
     local label = header:CreateFontString(header, "OVERLAY", "GameFontNormal")
     self.label = label
-    label:SetPoint("CENTER", header, "CENTER", 0, 0)
+    if PTGuiTheme then
+        PTGuiTheme.ApplyFont(label, 11, PTGuiTheme.Colors.TEXT_LABEL, "OUTLINE")
+    end
+    label:SetShadowOffset(0, 0)
+    label:SetPoint("CENTER", header, "CENTER", 0, 1)
     label:SetText(getDisplayName(self.name))
+    self:UpdateHeaderColor()
 
     local borderFrame = CreateFrame("Frame", "$parentBorder", container)
     self.borderFrame = borderFrame
@@ -268,12 +370,18 @@ function PTUnitFrameGroup:ApplyProfile()
     local profile = self:GetProfile()
     
     local borderFrame = self.borderFrame
-    if profile.BorderStyle == "Tooltip" then
+    if profile.BorderStyle == "Flat" then
+        borderFrame:SetBackdrop({edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1})
+        local bd = PTGuiTheme and PTGuiTheme.Colors.BORDER_DEFAULT or {0.35, 0.35, 0.35, 0.9}
+        borderFrame:SetBackdropBorderColor(bd[1], bd[2], bd[3], bd[4] or 0.9)
+    elseif profile.BorderStyle == "Tooltip" then
         borderFrame:SetBackdrop({edgeFile="Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 17, 
             tile = true, tileSize = 17})
+        borderFrame:SetBackdropBorderColor(1, 1, 1, 1)
     elseif profile.BorderStyle == "Dialog Box" then
         borderFrame:SetBackdrop({edgeFile="Interface\\DialogFrame\\UI-DialogBox-Border", edgeSize = 24, 
             tile = true, tileSize = 24})
+        borderFrame:SetBackdropBorderColor(1, 1, 1, 1)
     else
         borderFrame:SetBackdrop({})
     end
@@ -347,7 +455,9 @@ function PTUnitFrameGroup:UpdateUIPositions()
     end
 
     local borderPadding = 0
-    if profile.BorderStyle == "Tooltip" then
+    if profile.BorderStyle == "Flat" then
+        borderPadding = 2
+    elseif profile.BorderStyle == "Tooltip" then
         borderPadding = 10
     elseif profile.BorderStyle == "Dialog Box" then
         borderPadding = 18
@@ -373,17 +483,22 @@ function PTUnitFrameGroup:GetSortedUIs()
         local numRaidMembers = GetNumRaidMembers()
         for i = 1, numRaidMembers do
             local _, _, subgroup = GetRaidRosterInfo(i)
-            local group = groups[subgroup]
-            table.insert(group, uis[raidUnits[i]])
+            local group = groups[subgroup or 1]
+            if group and uis[raidUnits[i]] then
+                table.insert(group, uis[raidUnits[i]])
+            end
         end
         -- If testing, fill empty slots with fake players
-        if Puppeteer.TestUI then
+        if Puppeteer.IsTestMode() then
             for groupNumber = 1, 8 do
                 local group = groups[groupNumber]
                 for frameNumber = 1, 5 do
                     if not group[frameNumber] then
                         numRaidMembers = numRaidMembers + 1
-                        table.insert(group, uis[raidUnits[numRaidMembers]])
+                        local ui = uis[raidUnits[numRaidMembers]]
+                        if ui then
+                            table.insert(group, ui)
+                        end
                     end
                 end
             end
@@ -407,9 +522,9 @@ function PTUnitFrameGroup:GetSortedUIs()
                     groupSet[ui:GetUnit()] = ui
                 end
                 if self.environment == "raid" then
-                    if not self.petGroup then -- Should already be sorted if we're not dealing with the pets
+                    if not self.petGroup and profile.SplitRaidIntoGroups then -- Should already be sorted if we're not dealing with the pets
                         table.insert(sortedGroups, group)
-                    else -- Pets need to be sorted manually
+                    else -- Pets and non-split raid need to be sorted manually
                         local sortedGroup = {}
                         for _, unit in ipairs(self.units) do -- Iterate through all unit IDs this UI group can handle, in order
                             if groupSet[unit] then
@@ -433,8 +548,8 @@ function PTUnitFrameGroup:GetSortedUIs()
         for groupNumber, group in ipairs(groups) do
             if table.getn(group) > 0 then
                 table.sort(group, function(a, b)
-                    local aName = UnitName(a:GetUnit()) or a.fakeStats.name or a:GetUnit()
-                    local bName = UnitName(b:GetUnit()) or b.fakeStats.name or b:GetUnit()
+                    local aName = a:GetName() or a:GetUnit()
+                    local bName = b:GetName() or b:GetUnit()
                     return aName < bName
                 end)
                 table.insert(sortedGroups, group)
@@ -444,8 +559,8 @@ function PTUnitFrameGroup:GetSortedUIs()
         for groupNumber, group in ipairs(groups) do
             if table.getn(group) > 0 then
                 table.sort(group, function(a, b)
-                    local aName = util.GetClass(a:GetUnit()) or a.fakeStats.class
-                    local bName = util.GetClass(b:GetUnit()) or b.fakeStats.class
+                    local aName = a:GetClass() or ""
+                    local bName = b:GetClass() or ""
                     return aName < bName
                 end)
                 table.insert(sortedGroups, group)

@@ -254,7 +254,7 @@ function InitializeDefaultProfiles()
             ["Friendly"] = 41,
             ["Hostile"] = 41,
         },
-        ["HealthBarStyle"] = "Puppeteer", -- "Blizzard", "Blizzard Raid", "Puppeteer"
+        ["HealthBarStyle"] = "Solid", -- "Solid", "Blizzard", "Blizzard Raid", "Puppeteer"
         ["Orientation"] = "Vertical", --"Vertical", "Horizontal"
         ["NotAlertedOpacity"] = 60,
         ["MinUnitsX"] = 0,
@@ -262,12 +262,12 @@ function InitializeDefaultProfiles()
         ["TrackedAurasSpacing"] = 1,
         ["HealthBarHeight"] = 36,
         ["EnemyHealthBarColor"] = "Green",
-        ["BorderStyle"] = "Tooltip", -- "Tooltip", "Dialog Box", "Borderless"
+        ["BorderStyle"] = "Flat", -- "Flat", "Tooltip", "Dialog Box", "Borderless"
         ["PaddingTop"] = 0,
         ["PowerBarHeight"] = 9,
         ["SplitRaidIntoGroups"] = true,
         ["MaxUnitsInAxis"] = 5,
-        ["PowerBarStyle"] = "Puppeteer Borderless",
+        ["PowerBarStyle"] = "Solid",
         ["FlashThreshold"] = 25,
         ["TrackAuras"] = true,
         ["TrackedAurasAlignment"] = "BOTTOM",

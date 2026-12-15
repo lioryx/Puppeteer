@@ -4,26 +4,32 @@ local T = PTLocale.T
 function PTBindingOptions:New()
     local obj = setmetatable({}, self)
     local frame = CreateFrame("Frame", self:GenerateName())
+    frame:EnableMouse(true)
     obj:SetHandle(frame)
     obj:SetSimpleBackground(PTGuiComponent.BACKGROUND_DIALOG)
 
+    local C = PTGuiTheme.Colors
+
     local title = PTGuiLib.Get("title", frame)
-        :SetSize(192, 36)
-        :SetPoint("CENTER", frame, "TOP")
+        :SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -1)
+        :SetPoint("TOPRIGHT", frame, "TOPRIGHT", -1, -1)
+        :SetHeight(32)
         :SetText("Binding Options")
     obj:AddComponent("title", title)
 
-
-    local margin = 150
-    local yPos = -40
+    local padX = 16
+    local yPos = -54
+    local rowStep = 36
 
     local tooltipTypeTooltip = "What type of text to show in the tooltip"
-    local tooltipTypeLabel = PTGuiLib.GetText(frame, "Tooltip Text")
-        :SetPoint("RIGHT", frame, "TOPLEFT", margin, yPos)
+    local tooltipTypeLabel = PTGuiLib.GetText(frame, "Tooltip Text", 11)
+        :SetJustifyH("LEFT")
+        :SetTextColor(C.TEXT_LABEL[1], C.TEXT_LABEL[2], C.TEXT_LABEL[3])
+        :SetPoint("LEFT", frame, "TOPLEFT", padX, yPos)
         :ApplyTooltip(tooltipTypeTooltip)
     local tooltipTypeDropdown = PTGuiLib.Get("dropdown", frame)
-        :SetPoint("LEFT", tooltipTypeLabel, "RIGHT", 5, 0)
-        :SetWidth(120)
+        :SetPoint("RIGHT", frame, "TOPRIGHT", -padX, yPos)
+        :SetWidth(180)
         :ApplyTooltip(tooltipTypeTooltip)
     obj:AddComponent("TooltipTypeDropdown", tooltipTypeDropdown)
     local initFunc = function(self, gui)
@@ -49,16 +55,18 @@ function PTBindingOptions:New()
         }
     })
 
-    yPos = yPos - 30
+    yPos = yPos - rowStep
 
     local tooltipCustomTextTooltip = "The text shown in the tooltip"
-    local tooltipTextLabel = PTGuiLib.GetText(frame, "Custom Text")
-        :SetPoint("RIGHT", frame, "TOPLEFT", margin, yPos)
+    local tooltipTextLabel = PTGuiLib.GetText(frame, "Custom Text", 11)
+        :SetJustifyH("LEFT")
+        :SetTextColor(C.TEXT_LABEL[1], C.TEXT_LABEL[2], C.TEXT_LABEL[3])
+        :SetPoint("LEFT", frame, "TOPLEFT", padX, yPos)
         :ApplyTooltip(tooltipCustomTextTooltip)
     obj:AddComponent("TooltipTextLabel", tooltipTextLabel)
     local tooltipTextEditbox = PTGuiLib.Get("editbox", frame)
-        :SetPoint("LEFT", tooltipTextLabel, "RIGHT", 5, 0)
-        :SetSize(150, 20)
+        :SetPoint("RIGHT", frame, "TOPRIGHT", -padX, yPos)
+        :SetSize(180, 24)
         :ApplyTooltip(tooltipCustomTextTooltip)
         :SetScript("OnTextChanged", function(self)
             if not obj.Binding then
@@ -68,15 +76,25 @@ function PTBindingOptions:New()
         end)
     obj:AddComponent("TooltipTextEditbox", tooltipTextEditbox)
 
-    yPos = yPos - 30
+    yPos = yPos - rowStep
 
     local textColorTooltip = "Use a custom color for this binding in the tooltip"
-    local tooltipColorLabel = PTGuiLib.GetText(frame, "Custom Text Color")
-        :SetPoint("RIGHT", frame, "TOPLEFT", margin, yPos)
+    local tooltipColorLabel = PTGuiLib.GetText(frame, "Custom Text Color", 11)
+        :SetJustifyH("LEFT")
+        :SetTextColor(C.TEXT_LABEL[1], C.TEXT_LABEL[2], C.TEXT_LABEL[3])
+        :SetPoint("LEFT", frame, "TOPLEFT", padX, yPos)
         :ApplyTooltip(textColorTooltip)
+    local colorSelect = PTGuiLib.Get("color_select", frame)
+        :SetPoint("RIGHT", frame, "TOPRIGHT", -padX, yPos)
+        :SetSize(34, 20)
+        :SetColorSelectHandler(function(colorSelect)
+            local r, g, b = colorSelect:GetColorRGB()
+            obj.Binding.Tooltip.TextColor = {r, g, b}
+        end)
+    obj:AddComponent("TooltipColorSelect", colorSelect)
     local tooltipColorCheckbox = PTGuiLib.Get("checkbox", frame)
-        :SetPoint("LEFT", tooltipColorLabel, "RIGHT", 5, 0)
-        :SetSize(20, 20)
+        :SetPoint("RIGHT", frame, "TOPRIGHT", -(padX + 44), yPos)
+        :SetSize(36, 18)
         :ApplyTooltip(textColorTooltip)
         :OnClick(function(self)
             if self:GetChecked() then
@@ -90,47 +108,46 @@ function PTBindingOptions:New()
         end)
     obj:AddComponent("TooltipColorCheckbox", tooltipColorCheckbox)
 
-    local colorSelect = PTGuiLib.Get("color_select", frame)
-        :SetPoint("LEFT", tooltipColorCheckbox, "RIGHT", 5, 0)
-        :SetSize(30, 20)
-        :SetColorSelectHandler(function(colorSelect)
-            local r, g, b = colorSelect:GetColorRGB()
-            obj.Binding.Tooltip.TextColor = {r, g, b}
-        end)
-    obj:AddComponent("TooltipColorSelect", colorSelect)
+    yPos = yPos - rowStep
 
-    yPos = yPos - 30
-
-    local targetWhileCastingTooltip = {"Target the unit while this binding runs", 
+    local targetWhileCastingTooltip = {"Target the unit while this binding runs",
             "Note that these binding types override this rule:",
             "Spell - Always targets unless using SuperWoW",
             "Action - Never targets unless specified by action",
             "Item - Always targets",
             "Multi - Never targets"}
-    local targetWhileCastingLabel = PTGuiLib.GetText(frame, "Target While Casting")
-        :SetPoint("RIGHT", frame, "TOPLEFT", margin, yPos)
+    local targetWhileCastingLabel = PTGuiLib.GetText(frame, "Target While Casting", 11)
+        :SetJustifyH("LEFT")
+        :SetTextColor(C.TEXT_LABEL[1], C.TEXT_LABEL[2], C.TEXT_LABEL[3])
+        :SetPoint("LEFT", frame, "TOPLEFT", padX, yPos)
         :ApplyTooltip(targetWhileCastingTooltip)
     local targetWhileCastingDropdown = PTGuiLib.Get("dropdown", frame)
-        :SetPoint("LEFT", targetWhileCastingLabel, "RIGHT", 5, 0)
-        :SetWidth(120)
+        :SetPoint("RIGHT", frame, "TOPRIGHT", -padX, yPos)
+        :SetWidth(180)
         :ApplyTooltip(targetWhileCastingTooltip)
     obj:AddComponent("TargetWhileCastingDropdown", targetWhileCastingDropdown)
 
-    yPos = yPos - 30
+    yPos = yPos - rowStep
 
     local targetAfterCastingTooltip = "Target the unit after this binding runs"
-    local targetAfterCastingLabel = PTGuiLib.GetText(frame, "Target After Casting")
-        :SetPoint("RIGHT", frame, "TOPLEFT", margin, yPos)
+    local targetAfterCastingLabel = PTGuiLib.GetText(frame, "Target After Casting", 11)
+        :SetJustifyH("LEFT")
+        :SetTextColor(C.TEXT_LABEL[1], C.TEXT_LABEL[2], C.TEXT_LABEL[3])
+        :SetPoint("LEFT", frame, "TOPLEFT", padX, yPos)
         :ApplyTooltip(targetAfterCastingTooltip)
     local targetAfterCastingDropdown = PTGuiLib.Get("dropdown", frame)
-        :SetPoint("LEFT", targetAfterCastingLabel, "RIGHT", 5, 0)
-        :SetWidth(120)
+        :SetPoint("RIGHT", frame, "TOPRIGHT", -padX, yPos)
+        :SetWidth(180)
         :ApplyTooltip(targetAfterCastingTooltip)
     obj:AddComponent("TargetAfterCastingDropdown", targetAfterCastingDropdown)
 
+    local footerDivider = PTGuiTheme.CreateDivider(frame, "HORIZONTAL", 1, C.BORDER_SUBTLE)
+    footerDivider:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 12, 50)
+    footerDivider:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -12, 50)
+
     local copy = PTGuiLib.Get("button", frame)
-        :SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 30, 40)
-        :SetSize(120, 20)
+        :SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 14, 14)
+        :SetSize(115, 24)
         :SetText("Copy")
         :ApplyTooltip("Copy this binding in its current state to the clipboard")
         :OnClick(function()
@@ -138,10 +155,11 @@ function PTBindingOptions:New()
             obj:GetPasteButton():SetEnabled(true)
             PlaySound("igSpellBookOpen")
         end)
-    self:AddComponent("CopyButton", copy)
+    obj:AddComponent("CopyButton", copy)
+
     local paste = PTGuiLib.Get("button", frame)
-        :SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -30, 40)
-        :SetSize(120, 20)
+        :SetPoint("LEFT", copy, "RIGHT", 8, 0)
+        :SetSize(115, 24)
         :SetText("Paste")
         :ApplyTooltip("Overwrite this binding with your clipboard")
         :SetEnabled(false)
@@ -157,20 +175,21 @@ function PTBindingOptions:New()
     obj:AddComponent("PasteButton", paste)
 
     local done = PTGuiLib.Get("button", frame)
-        :SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 5, 5)
-        :SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -5, 5)
-        :SetHeight(20)
+        :SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -14, 14)
+        :SetSize(130, 24)
+        :SetButtonStyle("primary")
         :SetText("Done")
         :OnClick(function()
             Puppeteer.PruneBinding(obj.Binding)
             obj:Dispose()
         end)
+    obj:AddComponent("DoneButton", done)
     return obj
 end
 
 function PTBindingOptions:OnAcquire()
     self.super.OnAcquire(self)
-    self:SetSize(350, 300)
+    self:SetSize(420, 310)
     local populateDropdown = function(dropdown, settingName)
         local initFunc = function(option)
             option.checked = self.Binding[settingName] == option.setting

@@ -6,6 +6,7 @@ local PT = Puppeteer
 local util = PTUtil
 local colorize = util.Colorize
 local compost = AceLibrary("Compost-2.0")
+local T = PTLocale.T
 local TK = PTLocale.TK
 
 PTUnitFrame.owningGroup = nil
@@ -75,7 +76,10 @@ local fakeNames = {"Leeroyjenkins", "Realsigred", "Appledog", "Exdraclespy", "Di
     "Erazergus", "Scarlatina", "Holdrim", "Soulbane", "Debilitated", "Doorooid", "Palefire", "Tellarna", 
     "Breathofwing", "Chillaf", "Hulena", "Hyperiann", "Bluebeam", "Daevana", "Adriena", "Aeywynn", "Bluaa", 
     "Chadd", "Leutry", "Mouzer", "Qiner"}
-function PTUnitFrame.GenerateFakeStats()
+function PTUnitFrame.GenerateFakeStats(group, index)
+    local config = group and group.GetTestModeConfig and group:GetTestModeConfig()
+    local isEnemy = config and config.enemy == true
+    local isPet = config and config.pet == true
 
     local name = fakeNames[math.random(table.getn(fakeNames))]
 
@@ -85,7 +89,7 @@ function PTUnitFrame.GenerateFakeStats()
     local maxHealth = math.random(100, 5000)
     if math.random(10) > 3 then
         currentHealth = math.random(1, maxHealth)
-    elseif math.random(8) == 1 then
+    elseif not isEnemy and math.random(8) == 1 then
         currentHealth = 0
     else
         currentHealth = maxHealth
@@ -99,18 +103,44 @@ function PTUnitFrame.GenerateFakeStats()
 
     local debuffType
     local trackedDebuffCount = table.getn(PuppeteerSettings.TrackedDebuffTypes)
-    if trackedDebuffCount > 0 then
+    if not isEnemy and trackedDebuffCount > 0 then
         if math.random(1, 10) == 1 then
             debuffType = PuppeteerSettings.TrackedDebuffTypes[math.random(trackedDebuffCount)]
         end
     end
 
     local raidMark
-    if math.random(10) == 1 then
+    if config and config.raidMarks then
+        raidMark = math.mod((index or 1) - 1, 8) + 1
+    elseif math.random(10) == 1 then
         raidMark = math.random(8)
     end
 
-    local online = not (math.random(12) == 1)
+    local role
+    if config and config.assignRoles and group then
+        local idx = index or 1
+        if group.name == "Party" then
+            if idx == 1 then
+                role = "Tank"
+            elseif idx == 2 then
+                role = "Healer"
+            else
+                role = "Damage"
+            end
+        elseif group.name == "Raid" then
+            local pos = math.mod(idx - 1, 5) + 1
+            local sub = math.floor((idx - 1) / 5) + 1
+            if pos == 1 and sub <= 2 then
+                role = "Tank"
+            elseif pos == 2 then
+                role = "Healer"
+            else
+                role = "Damage"
+            end
+        end
+    end
+
+    local online = (isEnemy or isPet) or not (math.random(12) == 1)
 
     local fakeStats = {
         name = name,
@@ -121,7 +151,11 @@ function PTUnitFrame.GenerateFakeStats()
         maxPower = maxPower,
         debuffType = debuffType,
         raidMark = raidMark,
-        online = online}
+        online = online,
+        groupName = group and group.name,
+        enemy = isEnemy,
+        pet = isPet,
+        role = role}
     return fakeStats
 end
 
@@ -143,7 +177,8 @@ end
 
 function PTUnitFrame:Show(deferUpdate)
     local identity = PTClientAPI.GetGUID(self:GetResolvedUnit())
-    local refresh = not self:IsShown() or self.shownIdentity ~= identity
+    local fake = self:IsFake()
+    local refresh = not self:IsShown() or self.shownIdentity ~= identity or self.renderedAsFake ~= fake
     self.shownIdentity = identity
     self.container:Show()
     self.rootContainer:Show()
@@ -151,13 +186,18 @@ function PTUnitFrame:Show(deferUpdate)
     if self.needsFullUpdate and not deferUpdate then self:UpdateAll() end
 end
 
-function PTUnitFrame:Hide()
+function PTUnitFrame:Hide(force)
     if self.hovered and util.IsSuperWowPresent() then SetMouseoverUnit(nil) end
     self.hovered = nil
+    if self.hoverOverlay then self.hoverOverlay:Hide() end
     if self.button and self.button.SetAttribute then self.button:SetAttribute("unit", nil) end
-    if not self:IsFake() then
+    if force or not self:IsTestSlot() then
         self.container:Hide()
         self.rootContainer:Hide()
+    elseif self.renderedAsFake == false then
+        self.shownIdentity = nil
+        self.needsFullUpdate = true
+        self:UpdateAll()
     end
 end
 
@@ -182,6 +222,7 @@ end
 function PTUnitFrame:UpdateAll()
     self.needsFullUpdate = nil
     self.nativeAuraView = nil
+    self.renderedAsFake = self:IsFake()
     if self.button and self.button.SetAttribute and PTClientAPI.Enabled and PTClientAPI.Capabilities.GUID then
         self.button:SetAttribute("unit", self.hovered and PTOptions.SetMouseover and PTClientAPI.QueryUnit(self:GetResolvedUnit()) or nil)
     end
@@ -208,6 +249,15 @@ end
 
 function PTUnitFrame:UpdateRange()
     local wasInRange = self.inRange
+    if self:IsFake() then
+        self.distance = 0
+        self.inRange = true
+        if wasInRange ~= self.inRange then
+            self:UpdateOpacity()
+        end
+        self:UpdateRangeText()
+        return
+    end
     self.distance = self:GetCache():GetDistance()
     self.inRange = math.ceil(self.distance) < self:GetOutOfRangeThreshold()
     if wasInRange ~= self.inRange then
@@ -218,6 +268,11 @@ function PTUnitFrame:UpdateRange()
 end
 
 function PTUnitFrame:UpdateSight()
+    if self:IsFake() then
+        self.inSight = true
+        self.lineOfSightIcon.frame:Hide()
+        return
+    end
     self.inSight = self:GetCache():IsInSight()
     local frame = self.lineOfSightIcon.frame
     if frame:IsShown() ~= self.inSight then
@@ -245,13 +300,14 @@ function PTUnitFrame:UpdateRangeText()
             r, g, b = 1, 0.6, 0
         end
 
+        local yd = TK("Distance.Yd", "yd")
         if preciseDistance then
-            text = text..colorize(dist.." yd", r, g, b)
+            text = text..colorize(dist.." "..yd, r, g, b)
         else
             if dist < 28 then
-                text = text..colorize("<"..dist.." yd", r, g, b)
+                text = text..colorize("<"..dist.." "..yd, r, g, b)
             else
-                text = text..colorize("28+ yd", r, g, b)
+                text = text..colorize("28+ "..yd, r, g, b)
             end
         end
     end
@@ -317,7 +373,7 @@ function PTUnitFrame:UpdateRaidMark()
         return
     end
 
-    if unit == "target" and not UnitExists("target") then
+    if not fake and unit == "target" and not UnitExists("target") then
         self.raidMarkIcon.frame:Hide()
         return
     end
@@ -337,7 +393,7 @@ function PTUnitFrame:UpdateRaidMark()
 end
 
 function PTUnitFrame:UpdatePVP()
-    if UnitIsPVP(self.unit) and (not util.IsReallyInInstance() or not UnitIsVisible(self.unit)) then
+    if not self:IsFake() and UnitIsPVP(self.unit) and (not util.IsReallyInInstance() or not UnitIsVisible(self.unit)) then
         local faction = UnitFactionGroup(self.unit)
         if faction == "Alliance" then
             self.pvpIcon.icon:SetTexture("Interface\\TargetingFrame\\UI-PVP-Alliance")
@@ -391,6 +447,10 @@ function PTUnitFrame:SetIncomingHealing(incomingHealing, incomingDirectHealing)
 end
 
 function PTUnitFrame:UpdateIncomingHealing()
+    if self:IsFake() then
+        self:SetIncomingHealing(0)
+        return
+    end
     if PTHealPredict then
         local _, guid = UnitExists(self:GetUnit())
         self:SetIncomingHealing(PTHealPredict.GetIncomingHealing(guid))
@@ -440,7 +500,7 @@ function PTUnitFrame:ShouldShowMissingHealth()
     local missingHealth = self:GetMaxHealth() - currentHealth
     return (missingHealth > 0 or profile.AlwaysShowMissingHealth) and profile.MissingHealthDisplay ~= "Hidden" 
                 and (profile.ShowEnemyMissingHealth or not self:IsEnemy()) 
-                and not UnitIsGhost(self.unit) and (UnitIsConnected(self.unit) or self:IsFake())
+                and (self:IsFake() or (not UnitIsGhost(self.unit) and UnitIsConnected(self.unit)))
 end
 
 -- Used for custom colors in profiles.
@@ -501,7 +561,7 @@ function PTUnitFrame:UpdateHealth()
 
     -- Set Name and its colors
     local nameText
-    if self:IsPlayer() or fake then
+    if self:IsPlayer() then
         local r, g, b
         if profile.ShowDebuffColorsOn == "Name" and not enemy then
             r, g, b = self:GetDebuffColor()
@@ -546,7 +606,7 @@ function PTUnitFrame:UpdateHealth()
         end
 
         -- Check for Feign Death so the healer doesn't get alarmed
-        local feign = self:GetCache():HasBuffIDOrName(5384, "Feign Death")
+        local feign = self:GetCache():HasBuffIDOrName(PTSpells.IDs.FEIGN_DEATH, PTSpells.GetName(PTSpells.IDs.FEIGN_DEATH))
         if feign then
             text = TK("UnitStatus.Feign", "Feign")
         end
@@ -561,7 +621,7 @@ function PTUnitFrame:UpdateHealth()
             end
             self.lastHealthPercent = 0
         end
-    elseif UnitIsGhost(unit) then
+    elseif not fake and UnitIsGhost(unit) then
         healthText:SetText(colorize(TK("UnitStatus.Ghost", "Ghost"), 1, 0.3, 0.3))
         missingHealthText:SetText("")
         self:SetHealthBarValue(0)
@@ -617,7 +677,7 @@ function PTUnitFrame:UpdateHealth()
         end
         self.lastHealthPercent = healthPercent
 
-        if self:GetCache():HasBuffIDOrName(27827, "Spirit of Redemption") then
+        if self:GetCache():HasBuffIDOrName(PTSpells.IDs.SPIRIT_OF_REDEMPTION, PTSpells.GetName(PTSpells.IDs.SPIRIT_OF_REDEMPTION)) then
             healthText:SetText(colorize(TK("UnitStatus.Spirit", "Spirit"), 1, 0.3, 0.3))
         end
     end
@@ -694,10 +754,7 @@ function PTUnitFrame:SetHealthBarValue(value)
     if r == nil then -- If there's no debuff color, proceed to normal colors
         local hbc = enemy and profile.EnemyHealthBarColor or profile.HealthBarColor
         if hbc == "Class" then
-            local class = util.GetClass(unit)
-            if class == nil then
-                class = self.fakeStats.class
-            end
+            local class = self:GetClass()
             r, g, b = util.GetClassColor(class)
         elseif hbc == "Green" then
             r, g, b = 0, 0.8, 0
@@ -716,14 +773,14 @@ function PTUnitFrame:SetHealthBarValue(value)
     incomingHealthBar:SetStatusBarColor(0, 0.8, 0)
     incomingDirectHealthBar:SetStatusBarColor(0, 0.8, 0)
 
-    local feign = self:GetCache():HasBuffIDOrName(5384, "Feign Death")
+    local feign = self:GetCache():HasBuffIDOrName(PTSpells.IDs.FEIGN_DEATH, PTSpells.GetName(PTSpells.IDs.FEIGN_DEATH))
     local bg = healthBar.background
     if value == 0 and not feign then
-        bg:SetTexture(0.5, 0.5, 0.5, 0.5)
+        bg:SetTexture(0.14, 0.14, 0.14, 0.9)
     elseif value < 0.3 and not enemy and not feign then
-        bg:SetTexture(1, 0.4, 0.4, 0.25)
+        bg:SetTexture(0.45, 0.10, 0.10, 0.65)
     else
-        bg:SetTexture(0.5, 0.5, 0.5, 0.25)
+        bg:SetTexture(0.07, 0.07, 0.07, 0.85)
     end
 end
 
@@ -740,7 +797,7 @@ function PTUnitFrame:GetDebuffColor()
     end
 
     local fake = self:IsFake()
-    if fake and self.fakeStats.debuffType then
+    if not enemy and fake and self.fakeStats.debuffType then
         local debuffTypeColor = PuppeteerSettings.DebuffTypeColors[self.fakeStats.debuffType]
         return debuffTypeColor[1], debuffTypeColor[2], debuffTypeColor[3]
     end
@@ -780,6 +837,15 @@ function PTUnitFrame:UpdatePower()
 end
 
 AuraTooltip = CreateFrame("GameTooltip", "PTAuraTooltip", UIParent, "GameTooltipTemplate")
+local function applyAuraTooltipStyle()
+    if PTGuiTheme then
+        local C = PTGuiTheme.Colors
+        PTGuiTheme.ApplyFlatBackdrop(AuraTooltip, C.BG_MENU, C.BORDER_DEFAULT)
+    end
+end
+AuraTooltip:SetClampedToScreen(true)
+applyAuraTooltipStyle()
+AuraTooltip:SetScript("OnShow", applyAuraTooltipStyle)
 
 local AURA_DURATION_TEXT_FLASH_THRESHOLD = 5
 local AURA_DURATION_TEXT_LOW_THRESHOLD = 30
@@ -807,13 +873,19 @@ function PTUnitFrame:AllocateAura()
     frame.unitFrame = self
     
     local icon = frame:CreateTexture(nil, "ARTWORK")
-    local border = frame:CreateTexture(nil, "OVERLAY")
-    border:SetTexture("Interface\\Buttons\\UI-Debuff-Overlays")
-    border:SetTexCoord(0.296875, 0.5703125, 0, 0.515625)
-    border:SetPoint("TOPLEFT", icon, "TOPLEFT", -0.5, 0.5)
-    border:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 0.5, -0.5)
+    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    local border = CreateFrame("Frame", nil, frame)
+    border:SetFrameLevel(frame:GetFrameLevel() + 1)
+    border:SetBackdrop({edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1})
+    border:SetBackdropBorderColor(0.05, 0.05, 0.05, 0.9)
+    border:SetPoint("TOPLEFT", icon, "TOPLEFT", -1, 1)
+    border:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 1, -1)
+    border.SetVertexColor = function(self, r, g, b, a)
+        self:SetBackdropBorderColor(r, g, b, a or 1)
+    end
     local stackText = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     stackText:SetTextColor(1, 1, 1)
+    stackText:SetShadowOffset(0, 0)
 
     -- Duration display, only used when SuperWoW is present
     if util.HasAuraTimers() then
@@ -832,7 +904,7 @@ function PTUnitFrame:AllocateAura()
                 return
             end
             self:SetText(seconds <= 60 and seconds or math.ceil(seconds / 60).."m")
-            self:SetFont("Fonts\\FRIZQT__.TTF", math.ceil(frame:GetHeight() * 
+            self:SetFont(PTGuiTheme and PTGuiTheme.GetFont() or "Fonts\\FRIZQT__.TTF", math.ceil(frame:GetHeight() * 
                 (seconds < 540 and (seconds < 10 and 0.6 or 0.45) or 0.35)), "OUTLINE")
         end
         duration.UpdateText = function()
@@ -1206,7 +1278,7 @@ function PTUnitFrame:ApplyAuraTooltip(auraFrame)
                 format = SPELL_TIME_REMAINING_MIN_P1
             end
             if auraTime.ownerName and seconds > -10 then
-                tooltip:AddDoubleLine(string.format(format, time), "Caster: "..auraTime.ownerName)
+                tooltip:AddDoubleLine(string.format(format, time), T("Caster: ")..auraTime.ownerName)
                 --if not auraTime.nampower then
                 --    tooltip:AddLine("Not From Nampower")
                 --end
@@ -1214,6 +1286,7 @@ function PTUnitFrame:ApplyAuraTooltip(auraFrame)
                 tooltip:AddLine(string.format(format, time))
             end
         end
+        applyAuraTooltipStyle()
         tooltip:Show()
     else
         Puppeteer.print(colorize("Hovered over phantom aura!", 1, 0.3, 0.3))
@@ -1238,13 +1311,13 @@ local debuffTypeBorderColors = {
     ["Poison"] = {0.0, 0.6, 0},
     ["Other"] = {1, 0, 0}
 }
-local selfBorderedBuffs = util.ToSet({
-    "Renew",
-    "Greater Heal",
-    "Rejuvenation",
-    "Regrowth",
-    "Blessing of Sacrifice", "Hand of Sacrifice"
-})
+local selfBorderedBuffs = PTSpells and PTSpells.ResolveSet({
+    PTSpells.IDs.RENEW,
+    PTSpells.IDs.GREATER_HEAL,
+    PTSpells.IDs.REJUVENATION,
+    PTSpells.IDs.REGROWTH,
+    PTSpells.IDs.BLESSING_OF_SACRIFICE
+}) or {}
 function PTUnitFrame:CreateAura(component, aura, xOffset, yOffset, type, size)
     local stacks = aura.stacks
     local name = aura.name
@@ -1283,7 +1356,7 @@ function PTUnitFrame:CreateAura(component, aura, xOffset, yOffset, type, size)
       if stacks > 1 then
         local stackText = component.stackText
         stackText:SetPoint("CENTER", frame, "CENTER", 0, 0)
-        stackText:SetFont("Fonts\\FRIZQT__.TTF", math.ceil(size * (stacks < 10 and 0.75 or 0.6)))
+        stackText:SetFont(PTGuiTheme and PTGuiTheme.GetFont() or "Fonts\\FRIZQT__.TTF", math.ceil(size * (stacks < 10 and 0.75 or 0.6)), "OUTLINE")
         stackText:SetText(stacks)
       else component.stackText:SetText("") end
     end
@@ -1292,21 +1365,21 @@ function PTUnitFrame:CreateAura(component, aura, xOffset, yOffset, type, size)
     local enemy = self:IsEnemy()
     if state.kind ~= type or state.name ~= name or state.debuffType ~= aura.type or state.owner ~= owner or state.enemy ~= enemy then
     if type == "Buff" then
+        local border = component.border
+        border:Show()
         if selfBorderedBuffs[aura.name] and owner and UnitIsUnit(owner, "player") then
-            local border = component.border
-            border:Show()
-            border:SetVertexColor(1, 1, 0)
+            border:SetVertexColor(1, 0.75, 0.15, 1)
         else
-            component.border:Hide()
+            border:SetVertexColor(0.05, 0.05, 0.05, 0.9)
         end
     else
         local border = component.border
         border:Show()
         local color = debuffTypeBorderColors[aura.type] or debuffTypeBorderColors["Other"]
         if owner and UnitIsUnit(owner, "player") and self:IsEnemy() then
-            border:SetVertexColor(1, 1, 0)
+            border:SetVertexColor(1, 0.85, 0.15, 1)
         else
-            border:SetVertexColor(color[1], color[2], color[3])
+            border:SetVertexColor(color[1], color[2], color[3], 1)
         end
     end
     end
@@ -1422,18 +1495,18 @@ function PTUnitFrame:Initialize()
 
     local healthBar = CreateFrame("StatusBar", "$parentHealthBar", container)
     self.healthBar = healthBar
-    healthBar:SetStatusBarTexture(PT.BarStyles[profile.HealthBarStyle])
+    healthBar:SetStatusBarTexture(PT.BarStyles[profile.HealthBarStyle] or PT.BarStyles["Solid"])
     healthBar:SetMinMaxValues(0, 1)
 
     local incomingHealthBar = CreateFrame("StatusBar", "$parentIncomingHealthBar", container)
     self.incomingHealthBar = incomingHealthBar
-    incomingHealthBar:SetStatusBarTexture(PT.BarStyles[profile.HealthBarStyle])
+    incomingHealthBar:SetStatusBarTexture(PT.BarStyles[profile.HealthBarStyle] or PT.BarStyles["Solid"])
     incomingHealthBar:SetMinMaxValues(0, 1)
     incomingHealthBar:SetFrameLevel(healthBar:GetFrameLevel() - 1)
 
     local incomingDirectHealthBar = CreateFrame("StatusBar", "$parentIncomingDirectHealthBar", container)
     self.incomingDirectHealthBar = incomingDirectHealthBar
-    incomingDirectHealthBar:SetStatusBarTexture(PT.BarStyles[profile.HealthBarStyle])
+    incomingDirectHealthBar:SetStatusBarTexture(PT.BarStyles[profile.HealthBarStyle] or PT.BarStyles["Solid"])
     incomingDirectHealthBar:SetMinMaxValues(0, 1)
     incomingDirectHealthBar:SetFrameLevel(healthBar:GetFrameLevel() - 1)
 
@@ -1446,7 +1519,7 @@ function PTUnitFrame:Initialize()
     local bg = container:CreateTexture(nil, "BACKGROUND")
     healthBar.background = bg
     bg:SetAllPoints(healthBar)
-    bg:SetTexture(0.5, 0.5, 0.5, 0.25)
+    bg:SetTexture(0.07, 0.07, 0.07, 0.85)
 
     -- Incoming Text
     local incomingHealText = overlayContainer:CreateFontString(nil, "ARTWORK", "GameFontNormal")
@@ -1462,11 +1535,19 @@ function PTUnitFrame:Initialize()
 
     local powerBar = CreateFrame("StatusBar", "$parentPowerStatusBar", container)
     self.powerBar = powerBar
-    powerBar:SetStatusBarTexture(PT.BarStyles[profile.PowerBarStyle])
+    powerBar:SetStatusBarTexture(PT.BarStyles[profile.PowerBarStyle] or PT.BarStyles["Solid"])
     powerBar:SetMinMaxValues(0, 1)
     powerBar:SetValue(1)
     powerBar:SetStatusBarColor(0, 0, 1)
-    powerBar:SetBackdrop({bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background"})
+    powerBar:SetBackdrop({bgFile = "Interface\\Buttons\\WHITE8X8"})
+    powerBar:SetBackdropColor(0.05, 0.05, 0.05, 0.92)
+    local powerBarDivider = powerBar:CreateTexture(nil, "OVERLAY")
+    powerBarDivider:SetTexture("Interface\\Buttons\\WHITE8X8")
+    powerBarDivider:SetVertexColor(0.02, 0.02, 0.02, 0.9)
+    powerBarDivider:SetHeight(1)
+    powerBarDivider:SetPoint("TOPLEFT", powerBar, "TOPLEFT", 0, 0)
+    powerBarDivider:SetPoint("TOPRIGHT", powerBar, "TOPRIGHT", 0, 0)
+    self.powerBarDivider = powerBarDivider
     local powerText = powerBar:CreateFontString(nil, "ARTWORK", "GameFontNormal")
     self.powerText = powerText
     powerText:SetAlpha(profile.PowerText:GetAlpha())
@@ -1475,6 +1556,19 @@ function PTUnitFrame:Initialize()
 
     local button = CreateFrame("Button", "$parentButton", healthBar, "UIPanelButtonTemplate")
     self.button = button
+    local unitBorder = CreateFrame("Frame", nil, button)
+    unitBorder:SetAllPoints(button)
+    unitBorder:SetFrameLevel(button:GetFrameLevel())
+    unitBorder:SetBackdrop({edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1})
+    unitBorder:SetBackdropBorderColor(0.02, 0.02, 0.02, 0.9)
+    self.unitBorder = unitBorder
+    local hoverOverlay = button:CreateTexture(nil, "OVERLAY")
+    hoverOverlay:SetPoint("TOPLEFT", button, "TOPLEFT", 1, -1)
+    hoverOverlay:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -1, 1)
+    hoverOverlay:SetTexture("Interface\\Buttons\\WHITE8X8")
+    hoverOverlay:SetVertexColor(1, 1, 1, 0.11)
+    hoverOverlay:Hide()
+    self.hoverOverlay = hoverOverlay
     local healthText = button:GetFontString()
     self.healthText = healthText
     healthText:ClearAllPoints()
@@ -1514,6 +1608,7 @@ function PTUnitFrame:Initialize()
         end
         PT.ApplySpellsTooltip(attachTooltipTo, unit, self.button)
         self.hovered = true
+        if self.hoverOverlay then self.hoverOverlay:Show() end
         if PTClientAPI.Enabled and PTClientAPI.Capabilities.GUID and self.button.SetAttribute and PTOptions.SetMouseover then
             self.button:SetAttribute("unit", PTClientAPI.QueryUnit(self:GetResolvedUnit()))
         end
@@ -1528,6 +1623,7 @@ function PTUnitFrame:Initialize()
     button:SetScript("OnLeave", function()
         PT.HideSpellsTooltip()
         self.hovered = false
+        if self.hoverOverlay then self.hoverOverlay:Hide() end
         if self.button.SetAttribute then self.button:SetAttribute("unit", nil) end
         self:UpdateHealth()
         if PTOptions.SetMouseover and util.IsSuperWowPresent() then
@@ -1607,6 +1703,13 @@ function PTUnitFrame:SizeElements()
     powerBar:SetWidth(width)
     powerBar:SetHeight(powerBarHeight)
     powerBar:SetPoint("TOPLEFT", healthBar, "BOTTOMLEFT", 0, 0)
+    if self.powerBarDivider then
+        if powerBarHeight > 0 then
+            self.powerBarDivider:Show()
+        else
+            self.powerBarDivider:Hide()
+        end
+    end
 
     local button = self.button
     button:SetWidth(healthBar:GetWidth())
@@ -1707,7 +1810,7 @@ function PTUnitFrame:UpdateComponent(component, props, xOffset, yOffset)
     if component.SetFont then -- Must be a FontString
         component:SetWidth(math.min(props:GetMaxWidth(), anchor:GetWidth()))
         component:SetHeight(props.FontSize * 1.25)
-        component:SetFont("Fonts\\FRIZQT__.TTF", props.FontSize, props.Outline and "OUTLINE" or nil)
+        component:SetFont(PTGuiTheme and PTGuiTheme.GetFont() or "Fonts\\FRIZQT__.TTF", props.FontSize, props.Outline and "OUTLINE" or nil)
         if props.Outline then
             component:SetShadowOffset(0, 0)
         end
@@ -1756,18 +1859,40 @@ function PTUnitFrame:GetClass()
 end
 
 function PTUnitFrame:IsPlayer()
+    if self:IsFake() then
+        return not self.fakeStats.enemy and not self.fakeStats.pet
+    end
     return UnitIsPlayer(self.unit)
 end
 
 function PTUnitFrame:IsEnemy()
+    if self:IsFake() then
+        return self.fakeStats.enemy == true
+    end
     return UnitCanAttack("player", self.unit)
 end
 
+function PTUnitFrame:IsTestSlot()
+    return self.owningGroup ~= nil and self.owningGroup:IsTestSlot(self.unit)
+end
+
 function PTUnitFrame:IsFake()
-    return Puppeteer.TestUI and not UnitExists(self.unit)
+    if not Puppeteer.IsTestMode() then
+        return false
+    end
+    if not UnitExists(self.unit) then
+        return true
+    end
+    if self.owningGroup and self.owningGroup.name == Puppeteer.RaidMarkGroupName and not util.HasGUIDUnits() then
+        return not Puppeteer.ShouldShowInRaidMark(self.unit)
+    end
+    return false
 end
 
 function PTUnitFrame:GetRole()
+    if self:IsFake() then
+        return self.fakeStats.role
+    end
     return Puppeteer.GetUnitAssignedRole(self:GetUnit())
 end
 

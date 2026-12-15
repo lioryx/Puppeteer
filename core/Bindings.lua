@@ -278,24 +278,25 @@ function GenerateDefaultBindings()
         end
         l2[button] = binding
     end
-    local function localizeSpell(spell)
-        if spell == "Power Word:Fortitude" then
-            spell = "Power Word: Fortitude"
-        end
-        return PTLocale.TA(spell)
+    local IDs = PTSpells.IDs
+    local function resolveSpell(spell)
+        return PTSpells.ResolveNameOrString(spell)
     end
     local function setSpell(button, spell)
-        setBinding(button, {Type = "SPELL", Data = localizeSpell(spell)})
+        local resolved = resolveSpell(spell)
+        if resolved then
+            setBinding(button, {Type = "SPELL", Data = resolved})
+        end
     end
     local function setBestSpell(button, spells)
         local friendlyOrHostile = friendlyOrHostile
         local modifier = modifier
         table.insert(queuedBestSpellTasks, function()
             for _, spell in ipairs(spells) do
-                spell = localizeSpell(spell)
-                if util.GetSpellID(spell) then
+                local resolved = resolveSpell(spell)
+                if resolved and util.GetSpellID(resolved) then
                     setContext(friendlyOrHostile, modifier)
-                    setSpell(button, spell)
+                    setSpell(button, resolved)
                     SetSelectedBindingsLoadout(GetSelectedBindingsLoadoutName())
                     return
                 end
@@ -304,8 +305,11 @@ function GenerateDefaultBindings()
     end
     local function setMulti(button, tooltip, spells)
         local bindings = {}
-        for i, spell in ipairs(spells) do
-            bindings[i] = {Type = "SPELL", Data = localizeSpell(spell)}
+        for _, spell in ipairs(spells) do
+            local resolved = resolveSpell(spell)
+            if resolved then
+                table.insert(bindings, {Type = "SPELL", Data = resolved})
+            end
         end
         setBinding(button, {
             Type = "MULTI",
@@ -331,50 +335,50 @@ function GenerateDefaultBindings()
     local class = GetClass("player")
     if class == "PRIEST" then
         setContext("Friendly", "None")
-        setSpell("LeftButton", "Power Word: Shield")
-        setSpell("MiddleButton", "Renew")
-        setBestSpell("RightButton", {"Greater Heal", "Heal", "Lesser Heal"})
+        setSpell("LeftButton", IDs.POWER_WORD_SHIELD)
+        setSpell("MiddleButton", IDs.RENEW)
+        setBestSpell("RightButton", {IDs.GREATER_HEAL, IDs.HEAL, IDs.LESSER_HEAL})
 
         addHealerControls()
 
         setContext("Friendly", "Control")
-        setMulti("LeftButton", "Buffs", {"Power Word: Fortitude", "Divine Spirit", "Shadow Protection"})
-        setSpell("RightButton", "Dispel Magic")
+        setMulti("LeftButton", "Buffs", {IDs.POWER_WORD_FORTITUDE, IDs.DIVINE_SPIRIT, IDs.SHADOW_PROTECTION})
+        setSpell("RightButton", IDs.DISPEL_MAGIC)
 
         setContext("Hostile", "None")
-        setSpell("RightButton", "Dispel Magic")
-        
+        setSpell("RightButton", IDs.DISPEL_MAGIC)
+
         setContext("Hostile", "Control")
-        setSpell("RightButton", "Dispel Magic")
+        setSpell("RightButton", IDs.DISPEL_MAGIC)
     elseif class == "DRUID" then
         setContext("Friendly", "None")
-        setSpell("LeftButton", "Rejuvenation")
-        setSpell("RightButton", "Healing Touch")
+        setSpell("LeftButton", IDs.REJUVENATION)
+        setSpell("RightButton", IDs.HEALING_TOUCH)
 
         addHealerControls()
 
         setContext("Friendly", "Control")
-        setMulti("LeftButton", "Buffs", {"Mark of the Wild", "Thorns"})
-        setSpell("RightButton", "Remove Curse")
+        setMulti("LeftButton", "Buffs", {IDs.MARK_OF_THE_WILD, IDs.THORNS})
+        setSpell("RightButton", IDs.REMOVE_CURSE)
     elseif class == "PALADIN" then
         setContext("Friendly", "None")
-        setSpell("LeftButton", "Flash of Light")
-        setSpell("RightButton", "Holy Light")
+        setSpell("LeftButton", IDs.FLASH_OF_LIGHT)
+        setSpell("RightButton", IDs.HOLY_LIGHT)
 
         addHealerControls()
 
         setContext("Friendly", "Control")
-        setMulti("LeftButton", "Blessings", {"Blessing of Might", "Blessing of Wisdom", "Blessing of Salvation", "Blessing of Kings"})
-        setBestSpell("RightButton", {"Cleanse", "Purify"})
+        setMulti("LeftButton", "Blessings", {IDs.BLESSING_OF_MIGHT, IDs.BLESSING_OF_WISDOM, IDs.BLESSING_OF_SALVATION, IDs.BLESSING_OF_KINGS})
+        setBestSpell("RightButton", {IDs.CLEANSE, IDs.PURIFY})
     elseif class == "SHAMAN" then
         setContext("Friendly", "None")
-        setBestSpell("LeftButton", {"Healing Wave", "Lesser Healing Wave"})
-        setSpell("RightButton", "Chain Heal")
+        setBestSpell("LeftButton", {IDs.HEALING_WAVE, IDs.LESSER_HEALING_WAVE})
+        setSpell("RightButton", IDs.CHAIN_HEAL)
 
         addHealerControls()
 
         setContext("Friendly", "Control")
-        setSpell("RightButton", "Cure Disease")
+        setSpell("RightButton", IDs.CURE_DISEASE_SHAMAN)
     else
         -- Non-healer classes can use this addon like traditional raid frames
         setContext("Friendly", "None")
@@ -438,7 +442,7 @@ PVPProtectMenu:SetOptions({
 })
 
 function ShouldTriggerPVPFlagProtection(unit, spell)
-    return PTOptions.PVPFlagProtection and not util.IsReallyInInstance() and UnitIsPVP(unit) and UnitIsPlayer(unit) 
+    return PTOptions.PVPFlagProtection and not util.IsReallyInInstance() and UnitIsPVP(unit) and UnitIsPlayer(unit)
         and not UnitIsPVP("player") and PVPProtectOverrideTime < GetTime() and not util.ResurrectionSpellsSet[spell]
 end
 
@@ -446,7 +450,7 @@ local Sound_Disabled = function() end
 
 function RunTargetedAction(binding, unit, actionFunc, mustTempTarget)
     local hasTarget = UnitExists("target")
-    local changeTarget = (mustTempTarget or binding.TargetWhileCasting or PTOptions.TargetWhileCasting) 
+    local changeTarget = (mustTempTarget or binding.TargetWhileCasting or PTOptions.TargetWhileCasting)
         and not UnitIsUnit("target", unit)
 
     if changeTarget then
@@ -458,7 +462,7 @@ function RunTargetedAction(binding, unit, actionFunc, mustTempTarget)
 
     actionFunc()
 
-    local targetAfterCasting = binding.TargetAfterCasting or 
+    local targetAfterCasting = binding.TargetAfterCasting or
         (binding.TargetAfterCasting == nil and PTOptions.TargetAfterCasting)
     if targetAfterCasting then
         TargetUnit(unit)
@@ -493,9 +497,11 @@ function RunBinding_Spell(binding, unit)
     local spell = binding.Data
 
     if PTOptions.AutoResurrect and util.IsDeadFriend(unit) then
-        if PTUnit.Get(unit):HasBuffIDOrName(45568, "Holy Champion") and GetSpellID("Revive Champion") 
-            and UnitAffectingCombat("player") then
-                spell = "Revive Champion"
+        local reviveChampion = PTSpells.GetName(PTSpells.IDs.REVIVE_CHAMPION)
+        local holyChampion = PTSpells.GetName(PTSpells.IDs.HOLY_CHAMPION)
+        if reviveChampion and PTUnit.Get(unit):HasBuffIDOrName(PTSpells.IDs.HOLY_CHAMPION, holyChampion)
+            and GetSpellID(reviveChampion) and UnitAffectingCombat("player") then
+                spell = reviveChampion
         else
             spell = util.ResurrectionSpells[GetClass("player")] or spell
         end
@@ -546,13 +552,14 @@ BindingScriptAPI = {
     EnsureBuffs = function(unit, ...)
         local unitData = PTUnit.Get(unit)
         for _, buff in ipairs(arg) do
-            if not unitData:HasBuff(buff) then
+            local resolved = PTSpells.ResolveNameOrString(buff)
+            if resolved and not unitData:HasBuff(resolved) then
                 if util.IsSuperWowPresent() then
-                    CastSpellByName(buff, unit)
+                    CastSpellByName(resolved, unit)
                 else
-                    CastSpellByName(buff)
+                    CastSpellByName(resolved)
                 end
-                return buff
+                return resolved
             end
         end
     end
@@ -563,8 +570,8 @@ local preScript = "local unit = PTScriptUnit;"..
                 "local unitData = PTUnit.Get(unit);"..
                 "local unitFrame = PTScriptUnitFrame;"
 BindingScriptCache = {}
-BindingEnvironment = setmetatable({_G = _G, 
-    api = BindingScriptAPI, 
+BindingEnvironment = setmetatable({_G = _G,
+    api = BindingScriptAPI,
     print = function(...)
         local str = table.getn(arg) > 0 and tostring(arg[1]) or ""
         if table.getn(arg) > 1 then
@@ -609,10 +616,20 @@ MultiMenu = PTGuiLib.Get("dropdown", UIParent)
 
 local function RunMultiBindingElement(self)
     local binding = self.binding
-    this.checked = not this.checked
-    self.checked = not self.checked -- Done to counter keepShownOnClick check toggle
+    if not MultiMenu.IsFlatContextMode then
+        this.checked = not this.checked
+        self.checked = not self.checked -- Done to counter keepShownOnClick check toggle
+    end
     if not binding.Data.KeepOpen then
         MultiMenu:SetToggleState(false)
+    end
+
+    if MultiMenu.IsFlatContextMode then
+        local ok, result = pcall(RunBinding, self.subBinding, self.unit, self.unitFrame)
+        if not ok then
+            DEFAULT_CHAT_FRAME:AddMessage(T("Error while running binding: ")..result)
+        end
+        return
     end
 
 
@@ -632,7 +649,7 @@ local function RunMultiBindingElement(self)
             end
             local listFrame = _G["DropDownList"..level]
             local index = listFrame.numButtons
-            
+
             if index == selfIndex then
                 button = _G[listFrame:GetName().."Button"..index]
                 buttonKeepShownOnClick = button.keepShownOnClick

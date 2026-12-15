@@ -1,4 +1,4 @@
--- Recommended width: 100+ px / Recommended height: 36-40 px
+-- Horizontal slider + numeric editbox control. Recommended height: 24-28 px.
 
 PTGuiEditBoxSlider = PTGuiComponent:Extend("editbox_slider")
 PTGuiEditBoxSlider:ImportComponent("slider", true, "SetMinMaxValues", "SetValue", "SetValueStep")
@@ -17,49 +17,90 @@ function PTGuiEditBoxSlider:New()
     return obj
 end
 
+local function formatSliderValue(val)
+    if val == nil then
+        return ""
+    end
+    if val == math.floor(val) then
+        return tostring(val)
+    end
+    return string.format("%.2f", val)
+end
+
 function PTGuiEditBoxSlider:OnAcquire()
     self.super.OnAcquire(self)
 
     local slider = self:GetSlider()
     local editbox = self:GetEditbox()
     self:SetPrimary()
+    self.Syncing = false
 
-    slider:SetPoint("TOPLEFT", self, "TOPLEFT")
-    slider:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", 0, 20)
+    editbox:ClearAllPoints()
+    editbox:SetSize(46, 20)
+    editbox:SetPoint("RIGHT", self, "RIGHT", 0, 0)
     editbox:SetJustifyH("CENTER")
-    self:SetEditboxPadding(35)
 
-    slider:GetHandle():SetHitRectInsets(0, 0, 0, 3)
+    slider:ClearAllPoints()
+    slider:SetHeight(16)
+    slider:SetPoint("LEFT", self, "LEFT", 0, 0)
+    slider:SetPoint("RIGHT", editbox, "LEFT", -8, 0)
+    slider:GetHandle():SetHitRectInsets(0, 0, -4, -4)
 
     slider:SetScript("OnValueChanged", function()
-        if not editbox.hasFocus then
-            editbox:SetText(slider:GetValue())
+        if not self.Syncing and not editbox.hasFocus then
+            self.Syncing = true
+            editbox:SetText(formatSliderValue(slider:GetValue()))
+            self.Syncing = false
         end
     end, true)
-    editbox:SetText(slider:GetValue())
+    editbox:SetText(formatSliderValue(slider:GetValue()))
+
+    local function applyEditboxValue()
+        local num = tonumber(editbox:GetText())
+        if num then
+            local minV, maxV = slider:GetMinMaxValues()
+            if minV and num < minV then
+                num = minV
+            end
+            if maxV and num > maxV then
+                num = maxV
+            end
+            self.Syncing = true
+            slider:SetValue(num)
+            self.Syncing = false
+        end
+    end
 
     editbox:SetScript("OnTextChanged", function()
-        slider:SetValue(editbox:GetHandle():GetNumber())
+        if not self.Syncing and editbox.hasFocus then
+            applyEditboxValue()
+        end
     end, true)
 
     editbox:SetScript("OnEditFocusGained", function()
         editbox.hasFocus = true
-        editbox:GetHandle():HighlightText()
+        editbox:HighlightText()
     end, true)
 
     editbox:SetScript("OnEditFocusLost", function()
-        editbox:SetText(slider:GetValue())
         editbox.hasFocus = nil
+        self.Syncing = true
+        editbox:SetText(formatSliderValue(slider:GetValue()))
+        self.Syncing = false
     end, true)
 
     editbox:SetScript("OnEnterPressed", function()
-        editbox:GetScript("OnTextChanged")()
+        applyEditboxValue()
         editbox:ClearFocus()
     end, true)
 end
 
--- TODO: Handle disposal
 function PTGuiEditBoxSlider:OnDispose()
+    self.Syncing = false
+    local editbox = self:GetEditbox()
+    if editbox then
+        editbox.hasFocus = nil
+    end
     self.super.OnDispose(self)
 end
 
@@ -72,10 +113,7 @@ function PTGuiEditBoxSlider:GetEditbox()
 end
 
 function PTGuiEditBoxSlider:SetEditboxPadding(padding)
-    local editbox = self:GetEditbox()
-    editbox:ClearAllPoints()
-    editbox:SetPoint("TOPLEFT", self:GetSlider(), "BOTTOMLEFT", padding, 0)
-    editbox:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -padding, 0)
+    return self
 end
 
 PTGuiLib.RegisterComponent(PTGuiEditBoxSlider)

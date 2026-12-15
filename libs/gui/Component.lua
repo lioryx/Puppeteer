@@ -43,6 +43,13 @@ function PTGuiComponent:OnDispose()
     if self.HasScript and self:HasScript("OnClick") then
         self:OnClick(nil)
     end
+    for _, component in pairs(self:GetComponents()) do
+        local frame = component:GetHandle()
+        if frame then
+            frame._ptTooltipTexts = nil
+            frame._ptTooltipPrimary = nil
+        end
+    end
 
     if self.DisposeHandler then
         self:DisposeHandler()
@@ -250,43 +257,28 @@ end
 
 PTGuiComponent.BACKGROUND_TOOLTIP = 1
 PTGuiComponent.BACKGROUND_DIALOG = 2
+PTGuiComponent.BACKGROUND_TOOLBAR = 3
 function PTGuiComponent:SetSimpleBackground(type, diff)
     type = type or PTGuiComponent.BACKGROUND_TOOLTIP
+    local C = PTGuiTheme.Colors
     local background
     if type == PTGuiComponent.BACKGROUND_TOOLTIP then
         background = {
-            frameBackdrop = {
-                bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
-                edgeSize = 11,
-                tile = true
-            },
-            frameBackdropColor = {0.09, 0.09, 0.19},
-            frameBorderColor = nil,
-            borderBackdrop = {
-                edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-                edgeSize = 11,
-                tileSize = 11,
-                tile = true
-            },
-            borderBackdropColor = nil,
-            borderBorderColor = {0.8, 0.8, 0.8},
-            borderPadding = 2
+            frameBackdrop = PTGuiTheme.FLAT_BACKDROP,
+            frameBackdropColor = C.BG_CARD,
+            frameBorderColor = C.BORDER_SUBTLE
         }
     elseif type == PTGuiComponent.BACKGROUND_DIALOG then
         background = {
-            frameBackdrop = {
-                bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
-                edgeSize = 32,
-                tile = true,
-                tileSize = 32
-            },
-            borderBackdrop = {
-                edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border", 
-                edgeSize = 32,
-                tile = true,
-                tileSize = 32
-            },
-            borderPadding = 11
+            frameBackdrop = PTGuiTheme.FLAT_BACKDROP,
+            frameBackdropColor = C.BG_WINDOW,
+            frameBorderColor = C.BORDER_DEFAULT
+        }
+    elseif type == PTGuiComponent.BACKGROUND_TOOLBAR then
+        background = {
+            frameBackdrop = PTGuiTheme.FLAT_BACKDROP,
+            frameBackdropColor = C.BG_TOOLBAR,
+            frameBorderColor = C.BORDER_SUBTLE
         }
     end
     if diff then
@@ -320,7 +312,7 @@ function PTGuiComponent:SetBackground(params)
             frame:SetBackdropColor(unpack(params.frameBackdropColor))
         end
         if params.frameBorderColor then
-            frame:SetBackdropColor(unpack(params.frameBorderColor))
+            frame:SetBackdropBorderColor(unpack(params.frameBorderColor))
         end
     end
 
@@ -343,29 +335,99 @@ function PTGuiComponent:SetBackground(params)
     return self
 end
 
--- TODO: Handle cleanup of tooltips for disposed components
 local infoTooltip = CreateFrame("GameTooltip", "PTGuiInfoTooltip", UIParent, "GameTooltipTemplate")
+infoTooltip:SetFrameStrata("TOOLTIP")
+infoTooltip:SetClampedToScreen(true)
 
 local singleTextArray = {}
-local function ShowTooltip(attachTo, texts)
-    infoTooltip:SetOwner(attachTo, "ANCHOR_RIGHT")
-    infoTooltip:SetPoint("RIGHT", attachTo, "LEFT", 0, 0)
-
+local function ShowTooltip(attachTo, texts, anchor)
+    if not attachTo or not texts then
+        return
+    end
     if type(texts) == "string" then
+        if texts == "" then
+            return
+        end
         singleTextArray[1] = texts
         texts = singleTextArray
     end
 
-    for i, text in ipairs(texts) do
-        text = PTLocale.TranslateText(text)
-        if i ~= 1 then
-            text = PTUtil.Colorize(text, 1.0, 0.88, 0.3)
+    local hasContent = false
+    for _, text in ipairs(texts) do
+        if type(text) == "string" and text ~= "" then
+            hasContent = true
+            break
         end
-        infoTooltip:AddLine(text)
-        _G["PTGuiInfoTooltipTextLeft"..i]:SetFont("Fonts\\FRIZQT__.TTF", i == 1 and 14 or 12, "OUTLINE")
     end
-    
+    if not hasContent then
+        return
+    end
+
+    local C = PTGuiTheme.Colors
+    infoTooltip:ClearLines()
+    infoTooltip:SetOwner(attachTo, anchor or "ANCHOR_RIGHT")
+    PTGuiTheme.ApplyFlatBackdrop(infoTooltip, C.BG_MENU, C.BORDER_DEFAULT)
+
+    local font = PTGuiTheme.GetFont()
+    local lineIndex = 0
+    for _, text in ipairs(texts) do
+        if type(text) == "string" and text ~= "" then
+            lineIndex = lineIndex + 1
+            text = PTLocale.TranslateText(text)
+            if lineIndex == 1 then
+                infoTooltip:AddLine(text, 1, 1, 1, 1)
+            else
+                infoTooltip:AddLine(text, 0.82, 0.82, 0.82, 1)
+            end
+            local fs = _G["PTGuiInfoTooltipTextLeft"..lineIndex]
+            if fs then
+                fs:SetFont(font, lineIndex == 1 and 13 or 11, "OUTLINE")
+            end
+        end
+    end
+
     infoTooltip:Show()
+end
+
+function PTGuiComponent.ShowInfoTooltip(attachTo, texts, anchor)
+    ShowTooltip(attachTo, texts, anchor)
+end
+
+function PTGuiComponent.HideInfoTooltip()
+    infoTooltip:Hide()
+end
+
+local function attachTooltipToFrame(frame, primary, texts)
+    if type(texts) == "string" and texts == "" then
+        texts = nil
+    elseif type(texts) == "table" and table.getn(texts) == 0 then
+        texts = nil
+    end
+
+    frame._ptTooltipTexts = texts
+    frame._ptTooltipPrimary = primary
+    if texts then
+        frame:EnableMouse(true)
+    end
+    if not frame._ptTooltipHooked then
+        frame._ptTooltipHooked = true
+        local prevEnter = frame:GetScript("OnEnter")
+        local prevLeave = frame:GetScript("OnLeave")
+        frame:SetScript("OnEnter", function()
+            if prevEnter then
+                prevEnter()
+            end
+            if this._ptTooltipTexts then
+                ShowTooltip(this._ptTooltipPrimary or this, this._ptTooltipTexts)
+            end
+        end)
+        frame:SetScript("OnLeave", function()
+            if prevLeave then
+                prevLeave()
+            end
+            infoTooltip:Hide()
+        end)
+    end
 end
 
 function PTGuiComponent:ApplyTooltip(...)
@@ -376,13 +438,7 @@ end
 function PTGuiComponent:ApplyTooltipTo(component, texts)
     local primary = component:GetPrimary():GetHandle()
     local frame = component:GetHandle()
-    frame:EnableMouse(true)
-    frame:SetScript("OnEnter", function()
-        ShowTooltip(primary, texts)
-    end)
-    frame:SetScript("OnLeave", function()
-        infoTooltip:Hide()
-    end)
+    attachTooltipToFrame(frame, primary, texts)
 end
 
 local function flattenTexts(element, t)
@@ -390,7 +446,7 @@ local function flattenTexts(element, t)
         for _, e in ipairs(element) do
             flattenTexts(e, t)
         end
-    elseif type(element) == "string" then
+    elseif type(element) == "string" and element ~= "" then
         table.insert(t, element)
     end
     return t
@@ -398,19 +454,14 @@ end
 
 function PTGuiComponent:ApplyTooltipToAll(texts)
     local primary = self:GetPrimary():GetHandle()
-    local texts = flattenTexts(texts, {})
-    local onEnter = function()
-        ShowTooltip(primary, texts)
-    end
-    local onLeave = function()
-        infoTooltip:Hide()
+    local flattened = flattenTexts(texts, {})
+    if table.getn(flattened) == 0 then
+        flattened = nil
     end
     for _, component in pairs(self:GetComponents()) do
         local frame = component:GetHandle()
         if frame.EnableMouse and frame.HasScript and frame:HasScript("OnEnter") then
-            frame:EnableMouse(true)
-            frame:SetScript("OnEnter", onEnter)
-            frame:SetScript("OnLeave", onLeave)
+            attachTooltipToFrame(frame, primary, flattened)
         end
     end
 end

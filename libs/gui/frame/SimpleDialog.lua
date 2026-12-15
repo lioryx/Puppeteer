@@ -7,18 +7,23 @@ function PTGuiSimpleDialog:New()
     frame:SetWidth(300)
     frame:SetHeight(200)
     frame:EnableMouse(true)
+    frame:SetClampedToScreen(true)
     obj:SetHandle(frame)
     obj:SetSimpleBackground(PTGuiComponent.BACKGROUND_DIALOG)
+
     local title = PTGuiLib.Get("title", frame)
-        :SetPoint("LEFT", frame, "TOPLEFT", 50, 0)
-        :SetPoint("RIGHT", frame, "TOPRIGHT", -50, 0)
-        :SetHeight(36)
-        :SetPoint("CENTER", frame, "TOP")
+        :SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+        :SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
+        :SetHeight(30)
     obj:AddComponent("title", title)
+
+    local C = PTGuiTheme.Colors
     local text = PTGuiLib.Get("text", frame)
-        :SetWidth(290)
-        :SetPoint("TOP", title, "BOTTOM", 0, -5)
-        :SetTextColor(1, 1, 1)
+        :SetPoint("TOPLEFT", title, "BOTTOMLEFT", 14, -12)
+        :SetPoint("TOPRIGHT", title, "BOTTOMRIGHT", -14, -12)
+        :SetJustifyH("CENTER")
+        :SetNonSpaceWrap(true)
+        :SetTextColor(C.TEXT_PRIMARY[1], C.TEXT_PRIMARY[2], C.TEXT_PRIMARY[3])
     obj:AddComponent("text", text)
     obj.Buttons = {}
     return obj
@@ -63,12 +68,22 @@ end
 function PTGuiSimpleDialog:UpdateHeight()
     self:SetScript("OnUpdate", function()
         self:SetScript("OnUpdate", nil)
+        local handle = self:GetHandle()
+        local top = handle:GetTop()
+        if not top then
+            return
+        end
         if getn(self.Buttons) > 0 then
             local lastButtonBottom = self.Buttons[getn(self.Buttons)]:GetHandle():GetBottom()
             if not lastButtonBottom then
                 return
             end
-            self:GetHandle():SetHeight(self:GetHandle():GetTop() - lastButtonBottom + 10)
+            handle:SetHeight(top - lastButtonBottom + 14)
+        else
+            local textBottom = self:GetComponent("text"):GetHandle():GetBottom()
+            if textBottom then
+                handle:SetHeight(top - textBottom + 16)
+            end
         end
     end, true)
     return self
@@ -85,11 +100,13 @@ function PTGuiSimpleDialog:SetText(text)
 end
 
 function PTGuiSimpleDialog:AddButton(text, onClick)
-    local anchor = getn(self.Buttons) == 0 and self:GetComponent("text") or self.Buttons[getn(self.Buttons)]
+    local isFirst = getn(self.Buttons) == 0
+    local anchor = isFirst and self:GetComponent("text") or self.Buttons[getn(self.Buttons)]
+    local buttonWidth = math.max(120, (self:GetWidth() or 300) - 48)
     local button = PTGuiLib.Get("button", self)
         :SetText(text)
-        :SetSize(self:GetWidth() - 80, 20)
-        :SetPoint("TOP", anchor, "BOTTOM", 0, anchor == self:GetComponent("text") and -10 or -5)
+        :SetSize(buttonWidth, 24)
+        :SetPoint("TOP", anchor, "BOTTOM", 0, isFirst and -14 or -6)
         :OnClick(onClick)
         :SetClickSound(PlaySound, "igMainMenuClose")
     table.insert(self.Buttons, button)

@@ -46,10 +46,13 @@ for class, spell in pairs(util.ResurrectionSpells) do
     }
     SpecialSpellBindings[spell] = binding
 end
-SpecialSpellBindings[T("Revive Champion")] = {
-    ["Type"] = "SPELL",
-    ["Data"] = T("Revive Champion")
-}
+local reviveChampionName = PTSpells.GetName(PTSpells.IDs.REVIVE_CHAMPION)
+if reviveChampionName then
+    SpecialSpellBindings[reviveChampionName] = {
+        ["Type"] = "SPELL",
+        ["Data"] = reviveChampionName
+    }
+end
 
 BindTypeTooltipColors = {
     ["SPELL"] = normalFontColor,
@@ -66,26 +69,49 @@ SpellsTooltipOwner = nil
 SpellsTooltipUnit = nil
 SpellsTooltipAttach = nil
 SpellsTooltipPowerBar = nil
+
+local function applySpellsTooltipStyle()
+    if PTGuiTheme then
+        local C = PTGuiTheme.Colors
+        PTGuiTheme.ApplyFlatBackdrop(SpellsTooltip, C.BG_MENU, C.BORDER_DEFAULT)
+    end
+end
+
 do
+    SpellsTooltip:SetClampedToScreen(true)
+    applySpellsTooltipStyle()
+    SpellsTooltip:SetScript("OnShow", applySpellsTooltipStyle)
+
+    local C = PTGuiTheme and PTGuiTheme.Colors
     local manaBar = CreateFrame("StatusBar", "PTSpellsTooltipManaBar", SpellsTooltip)
     SpellsTooltipPowerBar = manaBar
-    manaBar:SetStatusBarTexture(BarStyles["Puppeteer"])
+    manaBar:SetStatusBarTexture(PTGuiTheme and PTGuiTheme.WHITE8X8 or BarStyles["Puppeteer"])
     manaBar:SetMinMaxValues(0, 1)
-    manaBar:SetWidth(100)
-    manaBar:SetHeight(12)
-    manaBar:SetPoint("TOPRIGHT", SpellsTooltip, "TOPRIGHT", -10, -12)
+    manaBar:SetWidth(104)
+    manaBar:SetHeight(13)
+    manaBar:SetPoint("TOPRIGHT", SpellsTooltip, "TOPRIGHT", -10, -10)
+
+    local border = CreateFrame("Frame", nil, manaBar)
+    border:SetPoint("TOPLEFT", manaBar, "TOPLEFT", -1, 1)
+    border:SetPoint("BOTTOMRIGHT", manaBar, "BOTTOMRIGHT", 1, -1)
+    border:SetFrameLevel(manaBar:GetFrameLevel() + 1)
+    if PTGuiTheme then
+        border:SetBackdrop({edgeFile = PTGuiTheme.WHITE8X8, edgeSize = 1})
+        border:SetBackdropBorderColor(C.BORDER_SUBTLE[1], C.BORDER_SUBTLE[2], C.BORDER_SUBTLE[3], C.BORDER_SUBTLE[4] or 0.9)
+    end
+    manaBar.border = border
 
     local bg = manaBar:CreateTexture(nil, "BACKGROUND")
     manaBar.background = bg
     bg:SetAllPoints(true)
-    bg:SetTexture(0.3, 0.3, 0.3, 0.8)
+    bg:SetTexture(0.08, 0.08, 0.08, 0.95)
 
     local text = manaBar:CreateFontString(nil, "ARTWORK", "GameFontNormal")
     manaBar.text = text
     text:SetWidth(manaBar:GetWidth())
     text:SetHeight(manaBar:GetHeight())
     text:SetPoint("CENTER", manaBar, "CENTER")
-    text:SetFont("Fonts\\FRIZQT__.TTF", 9, "OUTLINE")
+    text:SetFont(PTGuiTheme and PTGuiTheme.GetFont() or "Fonts\\FRIZQT__.TTF", 10, "OUTLINE")
     text:SetShadowOffset(0, 0)
     text:SetJustifyH("CENTER")
     text:SetJustifyV("CENTER")
@@ -295,7 +321,9 @@ function ApplySpellsTooltip(attachTo, unit, owner)
         SpellsTooltipPowerBar:SetStatusBarColor(powerColor[1], powerColor[2], powerColor[3])
         SpellsTooltipPowerBar:SetValue(currentPower / maxPower)
         SpellsTooltipPowerBar.text:SetText(powerText)
+        SpellsTooltipPowerBar:Show()
     else
+        SpellsTooltipPowerBar:Hide()
         powerText = colorize(powerText, powerColor)
     end
 
@@ -309,11 +337,13 @@ function ApplySpellsTooltip(attachTo, unit, owner)
     local deadFriend = util.IsDeadFriend(unit)
     local selfClass = GetClass("player")
     local canResurrect = PTOptions.AutoResurrect and deadFriend and util.ResurrectionSpells[selfClass]
-    local canReviveChampion = canResurrect and util.GetSpellID(T("Revive Champion")) and 
-        PTUnit.Get(unit):HasBuffIDOrName(45568, T("Holy Champion")) and UnitAffectingCombat("player")
+    local reviveChampion = PTSpells.GetName(PTSpells.IDs.REVIVE_CHAMPION)
+    local holyChampion = PTSpells.GetName(PTSpells.IDs.HOLY_CHAMPION)
+    local canReviveChampion = canResurrect and reviveChampion and util.GetSpellID(reviveChampion) and
+        PTUnit.Get(unit):HasBuffIDOrName(PTSpells.IDs.HOLY_CHAMPION, holyChampion) and UnitAffectingCombat("player")
     local resEntry
     if canReviveChampion then
-        resEntry = UpdateBindingDisplay(SpecialSpellBindings[T("Revive Champion")], compost:GetTable())
+        resEntry = UpdateBindingDisplay(SpecialSpellBindings[reviveChampion], compost:GetTable())
     elseif canResurrect then
         resEntry = UpdateBindingDisplay(SpecialSpellBindings[util.ResurrectionSpells[selfClass]], compost:GetTable())
     end
@@ -345,6 +375,7 @@ function ApplySpellsTooltip(attachTo, unit, owner)
     if resEntry then
         compost:Reclaim(resEntry)
     end
+    applySpellsTooltipStyle()
     SpellsTooltip:Show()
     --EndTiming("SpellsTooltip")
 end

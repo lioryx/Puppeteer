@@ -3,47 +3,53 @@ PTMultiEditor = PTGuiComponent:Extend("puppeteer_multi_editor")
 function PTMultiEditor:New()
     local obj = setmetatable({}, self)
     local frame = CreateFrame("Frame", self:GenerateName())
+    frame:EnableMouse(true)
     obj:SetHandle(frame)
     obj:SetSimpleBackground(PTGuiComponent.BACKGROUND_DIALOG)
 
+    local C = PTGuiTheme.Colors
+
     local title = PTGuiLib.Get("title", frame)
-        :SetSize(192, 36)
-        :SetPoint("CENTER", frame, "TOP")
+        :SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -1)
+        :SetPoint("TOPRIGHT", frame, "TOPRIGHT", -1, -1)
+        :SetHeight(32)
         :SetText("Edit Multi Binding")
     obj:AddComponent("title", title)
 
-    local interface = PTGuiLib.Get("puppeteer_spell_bind_interface", frame)
-        :SetPoint("TOPLEFT", frame, "TOPLEFT", 5, -75)
-        :SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -5, 60)
-        :SetLeftLabel("Controls")
-    obj:AddComponent("BindInterface", interface)
+    local toolbar = PTGuiLib.Get("container", frame)
+        :SetSimpleBackground(PTGuiComponent.BACKGROUND_TOOLBAR)
+        :SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -42)
+        :SetPoint("TOPRIGHT", frame, "TOPRIGHT", -12, -42)
+        :SetHeight(40)
 
-    local margin = 120
-    local yPos = -30
-
-    local titleTooltip = {"The title of the Multi-menu, leave blank for no title", 
+    local titleTooltip = {"The title of the Multi-menu, leave blank for no title",
         "If there's no custom tooltip text set, this title will be", "used in the spells tooltip"}
-    local titleLabel = PTGuiLib.GetText(frame, "Menu Title")
-        :SetPoint("RIGHT", frame, "TOPLEFT", margin, yPos)
+    local titleLabel = PTGuiLib.GetText(toolbar, "Menu Title", 11)
+        :SetJustifyH("LEFT")
+        :SetTextColor(C.TEXT_LABEL[1], C.TEXT_LABEL[2], C.TEXT_LABEL[3])
+        :SetPoint("LEFT", toolbar, "LEFT", 10, 0)
         :ApplyTooltip(titleTooltip)
-    local titleEditbox = PTGuiLib.Get("editbox", frame)
-        :SetPoint("LEFT", titleLabel, "RIGHT", 5, 0)
-        :SetSize(140, 20)
+    local titleEditbox = PTGuiLib.Get("editbox", toolbar)
+        :SetPoint("LEFT", titleLabel, "RIGHT", 6, 0)
+        :SetSize(145, 24)
         :ApplyTooltip(titleTooltip)
         :SetScript("OnTextChanged", function(self)
+            if not obj.Binding or not obj.Binding.Data then
+                return
+            end
             obj.Binding.Data.Title = self:GetText() ~= "" and self:GetText() or nil
         end)
     obj:AddComponent("TitleEditbox", titleEditbox)
 
-    yPos = yPos - 25
-
     local titleColorTooltip = "Use a custom color for the title"
-    local titleColorLabel = PTGuiLib.GetText(frame, "Title Color")
-        :SetPoint("RIGHT", frame, "TOPLEFT", margin, yPos)
+    local titleColorLabel = PTGuiLib.GetText(toolbar, "Title Color", 11)
+        :SetJustifyH("LEFT")
+        :SetTextColor(C.TEXT_LABEL[1], C.TEXT_LABEL[2], C.TEXT_LABEL[3])
+        :SetPoint("LEFT", titleEditbox, "RIGHT", 14, 0)
         :ApplyTooltip(titleColorTooltip)
-    local titleColorCheckbox = PTGuiLib.Get("checkbox", frame)
-        :SetPoint("LEFT", titleColorLabel, "RIGHT", 5, 0)
-        :SetSize(20, 20)
+    local titleColorCheckbox = PTGuiLib.Get("checkbox", toolbar)
+        :SetPoint("LEFT", titleColorLabel, "RIGHT", 6, 0)
+        :SetSize(36, 18)
         :ApplyTooltip(titleColorTooltip)
         :OnClick(function(self)
             if self:GetChecked() then
@@ -56,25 +62,19 @@ function PTMultiEditor:New()
             obj:UpdateTitleTextColor()
         end)
     obj:AddComponent("TitleColorCheckbox", titleColorCheckbox)
-    local titleColorSelect = PTGuiLib.Get("color_select", frame)
-        :SetPoint("LEFT", titleColorCheckbox, "RIGHT", 5, 0)
-        :SetSize(30, 20)
+    local titleColorSelect = PTGuiLib.Get("color_select", toolbar)
+        :SetPoint("LEFT", titleColorCheckbox, "RIGHT", 6, 0)
+        :SetSize(28, 18)
         :SetColorSelectHandler(function(self)
             obj.Binding.Data.TitleColor = self:GetColor()
         end)
     obj:AddComponent("TitleColorSelect", titleColorSelect)
 
-
-
-
     local multiKeepOpenTooltip = {"If enabled, the Multi-menu will stay open after clicking a binding",
         "It will still close if a different menu is triggered"}
-    local multiKeepOpenLabel = PTGuiLib.GetText(frame, "Keep Open")
-        :SetPoint("LEFT", titleEditbox, "RIGHT", 30, 0)
-        :ApplyTooltip(multiKeepOpenTooltip)
-    local multiKeepOpenCheckbox = PTGuiLib.Get("checkbox", frame)
-        :SetPoint("LEFT", multiKeepOpenLabel, "RIGHT", 5, 0)
-        :SetSize(20, 20)
+    local multiKeepOpenCheckbox = PTGuiLib.Get("checkbox", toolbar)
+        :SetPoint("RIGHT", toolbar, "RIGHT", -10, 0)
+        :SetSize(36, 18)
         :ApplyTooltip(multiKeepOpenTooltip)
         :OnClick(function(self)
             if self:GetChecked() then
@@ -84,19 +84,21 @@ function PTMultiEditor:New()
             end
         end)
     obj:AddComponent("KeepOpenCheckbox", multiKeepOpenCheckbox)
-    
+    PTGuiLib.GetText(toolbar, "Keep Open", 11)
+        :SetJustifyH("RIGHT")
+        :SetTextColor(C.TEXT_LABEL[1], C.TEXT_LABEL[2], C.TEXT_LABEL[3])
+        :SetPoint("RIGHT", multiKeepOpenCheckbox, "LEFT", -6, 0)
+        :ApplyTooltip(multiKeepOpenTooltip)
 
-    local done = PTGuiLib.Get("button", frame)
-        :SetPoint("BOTTOM", frame, "BOTTOM", 0, 5)
-        :SetSize(200, 20)
-        :SetText("Done")
-        :OnClick(function()
-            obj:Dispose()
-        end)
+    local interface = PTGuiLib.Get("puppeteer_spell_bind_interface", frame)
+        :SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -90)
+        :SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -12, 48)
+        :SetLeftLabel("Controls")
+    obj:AddComponent("BindInterface", interface)
 
     local add = PTGuiLib.Get("button", frame)
-        :SetPoint("BOTTOM", done, "TOP", 0, 5)
-        :SetSize(200, 20)
+        :SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 12, 12)
+        :SetSize(160, 26)
         :SetText("Add Binding")
         :OnClick(function()
             if table.getn(interface.Bindings) >= 20 then
@@ -110,13 +112,25 @@ function PTMultiEditor:New()
             line:SetBinding(binding)
             interface:UpdateLinePositions()
         end)
+
+    local done = PTGuiLib.Get("button", frame)
+        :SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -12, 12)
+        :SetSize(160, 26)
+        :SetButtonStyle("primary")
+        :SetText("Done")
+        :OnClick(function()
+            obj:Dispose()
+        end)
     return obj
 end
 
 function PTMultiEditor:OnAcquire()
     self.super.OnAcquire(self)
-    self:SetSize(425, 360)
+    self:SetSize(540, 430)
     self:GetBindInterface():GetScrollFrame():FixNextUpdate()
+    PTUtil.RunLater(function()
+        self:GetBindInterface():UpdateLineWidths()
+    end)
 end
 
 function PTMultiEditor:OnDispose()

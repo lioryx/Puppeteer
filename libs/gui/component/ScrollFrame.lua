@@ -1,42 +1,83 @@
 PTGuiScrollFrame = PTGuiComponent:Extend("scroll_frame")
 local _G = getfenv(0)
-local util = PTUtil
 
 PTGuiScrollFrame.ApplyScrollbarPadding = true
+PTGuiScrollFrame.SCROLL_STEP = 36
+PTGuiScrollFrame.SCROLLBAR_PADDING = 14
 
 function PTGuiScrollFrame:New(content)
     local obj = setmetatable({}, self)
-    local scrollFrame = CreateFrame("ScrollFrame", self:GenerateName(), nil, "UIPanelScrollFrameTemplate")
+    local scrollFrame = CreateFrame("ScrollFrame", self:GenerateName())
+    scrollFrame:EnableMouse(true)
+    scrollFrame:EnableMouseWheel(true)
+
     if content then
         content:GetHandle():SetParent(scrollFrame)
     else
         content = PTGuiLib.Get("container", scrollFrame)
     end
-    scrollFrame:SetScrollChild(content:GetHandle())
-    scrollFrame.scrollBarHideable = 1
+    local contentHandle = content:GetHandle()
+    contentHandle:EnableMouseWheel(true)
+    scrollFrame:SetScrollChild(contentHandle)
+
     obj:SetHandle(scrollFrame)
     obj:AddComponent("content", content)
     obj:SetPrimary()
+    obj.ContentHeight = nil
     obj:SetupScrollbar()
-    -- It seems that scroll frames require their child to have a manually set width to function properly,
-    -- and I can't think of a better way to ensure the width is always up-to-date other than using OnSizeChanged
-    scrollFrame:SetScript("OnSizeChanged", function()
-        obj:GetHandle():SetScrollChild(obj:GetContainer())
-        obj:GetContainer():SetWidth(math.max(this:GetWidth() - (obj.ApplyScrollbarPadding and 30 or 0), 0))
-        obj:GetContainer():SetHeight(this:GetHeight())
+
+    local function onMouseWheel()
+        local _, maxV = obj.ScrollBar:GetMinMaxValues()
+        maxV = maxV or 0
+        if maxV <= 0 then
+            return
+        end
+        local current = scrollFrame:GetVerticalScroll() or 0
+        local nextVal = current - (arg1 or 0) * obj.SCROLL_STEP
+        if nextVal < 0 then
+            nextVal = 0
+        elseif nextVal > maxV then
+            nextVal = maxV
+        end
+        obj.ScrollBar:SetValue(nextVal)
+        scrollFrame:SetVerticalScroll(nextVal)
+    end
+
+    scrollFrame:SetScript("OnMouseWheel", onMouseWheel)
+    contentHandle:SetScript("OnMouseWheel", onMouseWheel)
+
+    scrollFrame:SetScript("OnScrollRangeChanged", function()
+        obj:UpdateScrollRange(true)
     end)
+
+    scrollFrame:SetScript("OnSizeChanged", function()
+        local pad = obj.ApplyScrollbarPadding and obj.SCROLLBAR_PADDING or 0
+        obj:GetHandle():SetScrollChild(obj:GetContainer())
+        obj:GetContainer():SetWidth(math.max(this:GetWidth() - pad, 0))
+        obj:GetContainer():SetHeight(obj.ContentHeight or this:GetHeight())
+        obj:UpdateScrollRange()
+    end)
+
     return obj
 end
 
--- You better be disposing everything contained in this scroll frame before disposing the frame
 function PTGuiScrollFrame:OnDispose()
+    self.ContentHeight = nil
+    self.ApplyScrollbarPadding = true
+    local scrollFrame = self:GetHandle()
+    scrollFrame:SetVerticalScroll(0)
+    if self.ScrollBar then
+        self.ScrollBar:SetMinMaxValues(0, 0)
+        self.ScrollBar:SetValue(0)
+        self.ScrollBar:SetAlpha(0.25)
+    end
     self.super.OnDispose(self)
 end
 
 function PTGuiScrollFrame:SetParent(parent)
     self.super.SetParent(self, parent)
-    -- If this isn't done after setting a new parent, the contents go off the scroll frame
     self:GetHandle():SetScrollChild(self:GetContainer())
+    return self
 end
 
 function PTGuiScrollFrame:GetContainer()
@@ -62,77 +103,100 @@ function PTGuiScrollFrame:SetApplyScrollbarPadding(applyPadding)
     return self
 end
 
-function PTGuiScrollFrame:UpdateScrollRange()
-    util.CallWithThis(self:GetHandle(), ScrollFrame_OnScrollRangeChanged)
+function PTGuiScrollFrame:SetContentHeight(height)
+    self.ContentHeight = height
+    if height then
+        self:GetContainer():SetHeight(height)
+    end
+    self:UpdateScrollRange()
+    return self
+end
+
+function PTGuiScrollFrame:UpdateScrollRange(skipUpdateRect)
+    local scrollFrame = self:GetHandle()
+    if not skipUpdateRect then
+        scrollFrame:UpdateScrollChildRect()
+    end
+    local maxScroll
+    if self.ContentHeight then
+        maxScroll = self.ContentHeight - (scrollFrame:GetHeight() or 0)
+    else
+        maxScroll = scrollFrame:GetVerticalScrollRange() or 0
+    end
+    if maxScroll < 0 then
+        maxScroll = 0
+    end
+
+    local scrollBar = self.ScrollBar
+    scrollBar:SetMinMaxValues(0, maxScroll)
+
+    local current = scrollFrame:GetVerticalScroll() or 0
+    if current < 0 then
+        current = 0
+    elseif current > maxScroll then
+        current = maxScroll
+    end
+    scrollFrame:SetVerticalScroll(current)
+    scrollBar:SetValue(current)
+
+    if maxScroll <= 0 then
+        scrollBar:SetAlpha(0.25)
+    else
+        scrollBar:SetAlpha(1)
+    end
     return self
 end
 
 function PTGuiScrollFrame:UpdateScrollChildRect()
     self:GetHandle():UpdateScrollChildRect()
+    self:UpdateScrollRange(true)
     return self
 end
 
--- I'm going insane
 function PTGuiScrollFrame:FixNextUpdate()
     PTUtil.RunLater(function()
+        local pad = self.ApplyScrollbarPadding and self.SCROLLBAR_PADDING or 0
         self:GetHandle():SetScrollChild(self:GetContainer())
-        self:GetContainer():SetWidth(math.max(self:GetWidth() - (self.ApplyScrollbarPadding and 30 or 0), 0))
-        self:GetContainer():SetHeight(self:GetHeight())
+        self:GetContainer():SetWidth(math.max(self:GetWidth() - pad, 0))
+        self:GetContainer():SetHeight(self.ContentHeight or self:GetHeight())
+        self:UpdateScrollRange()
     end)
 end
 
--- TODO: Reduce the minimum size and make maximum size infinite
 function PTGuiScrollFrame:SetupScrollbar()
     local scrollFrame = self:GetHandle()
-    local scrollBar = _G[scrollFrame:GetName().."ScrollBar"]
-    local scrollUpButton = _G[scrollBar:GetName().."ScrollUpButton"]
-    local scrollDownButton = _G[scrollBar:GetName().."ScrollDownButton"]
-    
-    local defaultPoints = {}
-    for i = 1, scrollBar:GetNumPoints() do
-        local a,b,c,d,e = scrollBar:GetPoint(i)
-        defaultPoints[i] = {a, b, c, d, e}
+    local C = PTGuiTheme.Colors
+    local scrollBarName = scrollFrame:GetName().."ScrollBar"
+    local scrollBar = CreateFrame("Slider", scrollBarName, scrollFrame)
+    _G[scrollBarName] = scrollBar
+
+    scrollBar:SetOrientation("VERTICAL")
+    scrollBar:SetWidth(10)
+    scrollBar:SetPoint("TOPRIGHT", scrollFrame, "TOPRIGHT", -2, -2)
+    scrollBar:SetPoint("BOTTOMRIGHT", scrollFrame, "BOTTOMRIGHT", -2, 2)
+    scrollBar:SetMinMaxValues(0, 0)
+    scrollBar:SetValueStep(1)
+    scrollBar:SetValue(0)
+    scrollBar:SetAlpha(0.25)
+
+    local track = scrollBar:CreateTexture(nil, "BACKGROUND")
+    track:SetTexture(PTGuiTheme.WHITE8X8)
+    track:SetAllPoints()
+    track:SetVertexColor(C.SCROLL_TRACK[1], C.SCROLL_TRACK[2], C.SCROLL_TRACK[3], C.SCROLL_TRACK[4] or 0.95)
+
+    scrollBar:SetThumbTexture(PTGuiTheme.WHITE8X8)
+    local thumb = scrollBar:GetThumbTexture()
+    if thumb then
+        thumb:SetWidth(8)
+        thumb:SetHeight(34)
+        thumb:SetVertexColor(C.THUMB[1], C.THUMB[2], C.THUMB[3], C.THUMB[4] or 0.95)
     end
-    self.defaultScrollbarPoints = defaultPoints
 
-    scrollBar:ClearAllPoints()
-    scrollBar:SetPoint("TOPRIGHT", scrollFrame, -7, -20)
-    scrollBar:SetPoint("BOTTOMRIGHT", scrollFrame, -7, 18)
-
-    local backgroundTop = scrollBar:CreateTexture(scrollBar:GetName().."BgTop", "LOW")
-    backgroundTop:SetTexture("Interface\\PaperDollInfoFrame\\UI-Character-ScrollBar")
-    backgroundTop:SetWidth(31)
-    backgroundTop:SetHeight(128)
-    backgroundTop:SetPoint("BOTTOM", scrollUpButton, "TOP", 0, -128 + 4)
-    backgroundTop:SetTexCoord(0, 0.484375, 0, 0.5)
-
-    local backgroundBottom = scrollBar:CreateTexture(scrollBar:GetName().."BottomTop", "LOW")
-    backgroundBottom:SetTexture("Interface\\PaperDollInfoFrame\\UI-Character-ScrollBar")
-    backgroundBottom:SetWidth(31)
-    backgroundBottom:SetHeight(106)
-    backgroundBottom:SetPoint("TOP", scrollDownButton, "BOTTOM", 0, 106 - 2)
-    backgroundBottom:SetTexCoord(0.515625, 1.0, 0, 0.4140625)
-
-    local backgroundMiddle = scrollBar:CreateTexture(scrollBar:GetName().."BgMiddle", "LOW")
-    backgroundMiddle:SetTexture("Interface\\PaperDollInfoFrame\\UI-Character-ScrollBar")
-    backgroundMiddle:SetWidth(31)
-    backgroundMiddle:SetPoint("TOP", backgroundTop, "BOTTOM", 0, 0)
-    backgroundMiddle:SetTexCoord(0, 0.484375, 0.125, 0.875)
-    backgroundMiddle:Hide()
-
-    scrollBar:SetScript("OnSizeChanged", function()
-        -- Scrollbar height value is scaled, but the button heights aren't..
-        local missingSpace = (scrollBar:GetHeight() / scrollBar:GetEffectiveScale()) + 
-            scrollUpButton:GetHeight() + scrollDownButton:GetHeight() + 10 - 
-            (backgroundTop:GetHeight() + backgroundBottom:GetHeight())
-        if missingSpace > 0 then
-            backgroundMiddle:SetHeight(missingSpace)
-            backgroundMiddle:SetTexCoord(0, 0.484375, 0.125, 0.125 + (missingSpace / 256))
-            backgroundMiddle:Show()
-        else
-            backgroundMiddle:Hide()
-        end
+    scrollBar:SetScript("OnValueChanged", function()
+        scrollFrame:SetVerticalScroll(arg1 or 0)
     end)
+
+    self.ScrollBar = scrollBar
 end
 
 PTGuiLib.RegisterComponent(PTGuiScrollFrame)

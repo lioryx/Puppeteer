@@ -1,30 +1,35 @@
 PTGuiColorSelect = PTGuiComponent:Extend("color_select")
 
+local SWATCH_BG = {0, 0, 0, 1}
+
 function PTGuiColorSelect:New()
     local obj = setmetatable({}, self)
     local frame = CreateFrame("Frame", self:GenerateName())
     obj:SetHandle(frame)
 
-    local texture = frame:CreateTexture(nil, "BACKGROUND")
+    local C = PTGuiTheme.Colors
+    PTGuiTheme.ApplyFlatBackdrop(frame, SWATCH_BG, C.BORDER_DEFAULT)
+
+    local texture = frame:CreateTexture(nil, "ARTWORK")
     texture:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -1)
     texture:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -1, 1)
     obj.ColorTexture = texture
 
     obj.Color = {1, 1, 1}
-
     texture:SetTexture(obj.Color[1], obj.Color[2], obj.Color[3])
 
-    obj:SetBackground({
-        borderBackdrop = {
-            edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-            edgeSize = 11,
-            tileSize = 11,
-            tile = true
-        },
-        borderPadding = 2
-    })
-
     frame:EnableMouse(true)
+
+    frame:SetScript("OnEnter", function()
+        local bd = PTGuiTheme.Colors.BORDER_FOCUS
+        frame:SetBackdropBorderColor(bd[1], bd[2], bd[3], bd[4] or 1)
+    end)
+
+    frame:SetScript("OnLeave", function()
+        local bd = PTGuiTheme.Colors.BORDER_DEFAULT
+        frame:SetBackdropBorderColor(bd[1], bd[2], bd[3], bd[4] or 1)
+    end)
+
     frame:SetScript("OnMouseUp", function()
         ColorPickerFrame.func = function()
             obj:SetColorRGB(ColorPickerFrame:GetColorRGB())
@@ -39,8 +44,8 @@ function PTGuiColorSelect:New()
         ColorPickerFrame.hasOpacity = false
         ColorPickerFrame.opacityFunc = nil
         ColorPickerFrame.opacity = nil
-        ColorPickerFrame:SetColorRGB(color[1], color[2], color[3]);
-        ColorPickerFrame.previousValues = {r = color[1], g = color[2], b = color[3]};
+        ColorPickerFrame:SetColorRGB(color[1], color[2], color[3])
+        ColorPickerFrame.previousValues = {r = color[1], g = color[2], b = color[3]}
         ColorPickerFrame.cancelFunc = function()
             local prevColor = ColorPickerFrame.previousValues
             obj:SetColorRGB(prevColor.r, prevColor.g, prevColor.b)
@@ -54,9 +59,13 @@ function PTGuiColorSelect:New()
 end
 
 function PTGuiColorSelect:OnDispose()
+    self.ColorSelectHandler = nil
     self.super.OnDispose(self)
     local color = self.Color
     color[1], color[2], color[3], color[4] = 1, 1, 1, 1
+    self.ColorTexture:SetTexture(1, 1, 1, 1)
+    local bd = PTGuiTheme.Colors.BORDER_DEFAULT
+    self:GetHandle():SetBackdropBorderColor(bd[1], bd[2], bd[3], bd[4] or 1)
 end
 
 function PTGuiColorSelect:GetColor()

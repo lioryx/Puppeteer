@@ -1,14 +1,7 @@
--- Buttons created by this are modified to not stretch at the corners, making for cleaner looking buttons.
 PTGuiButton = PTGuiComponent:Extend("button")
-PTGuiButton:Import(true, "SetText", "Enable", "Disable")
-PTGuiButton:Import(false, "GetText", "IsEnabled")
+PTGuiButton:Import(true, "Enable", "Disable")
+PTGuiButton:Import(false, "IsEnabled")
 local _G = getfenv(0)
-
--- Localize button labels. Non-string values pass through unchanged.
-local importedSetText = PTGuiButton.SetText
-function PTGuiButton:SetText(text)
-    return importedSetText(self, PTLocale.TranslateText(text))
-end
 
 function PTGuiButton:New()
     local obj = setmetatable({}, self)
@@ -19,15 +12,22 @@ end
 
 function PTGuiButton:OnAcquire()
     self.super.OnAcquire(self)
+    self.ButtonStyle = "default"
+    self.IsHovered = false
+    self.IsPressed = false
     self:SetClickSound(_G.PlaySound, "GAMESPELLBUTTONMOUSEDOWN")
+    self:UpdateVisuals()
 end
 
 function PTGuiButton:OnDispose()
     self.super.OnDispose(self)
+    self.IsHovered = false
+    self.IsPressed = false
+    self.ButtonStyle = "default"
     self:SetText("")
     self:SetEnabled(true)
     self:SetUseDefaultTextures(false)
-    -- TODO: Restore default textures to default state
+    self:UpdateVisuals()
 end
 
 function PTGuiButton:SetupTextures()
@@ -40,112 +40,174 @@ function PTGuiButton:SetupTextures()
     self.DisabledTexture = button:GetDisabledTexture()
     self.DisabledTexture:SetTexture(nil)
     self.HighlightTexture = button:GetHighlightTexture()
+    self.HighlightTexture:SetTexture(nil)
 
-    local topLeft = button:CreateTexture(button:GetName().."TopLeft", "BACKGROUND")
-    topLeft:SetWidth(7)
-    topLeft:SetHeight(7)
-    topLeft:SetPoint("TOPLEFT", button, "TOPLEFT")
-    topLeft:SetTexCoord(1 / 128, 8 / 128, 1 / 32, 8 / 32)
+    local origFS = (button.GetFontString and button:GetFontString()) or _G[button:GetName().."Text"]
+    if origFS then
+        origFS:SetText("")
+        origFS:Hide()
+    end
+    self.OrigFontString = origFS
 
-    local topRight = button:CreateTexture(button:GetName().."TopRight", "BACKGROUND")
-    topRight:SetWidth(7)
-    topRight:SetHeight(7)
-    topRight:SetPoint("TOPRIGHT", button, "TOPRIGHT")
-    topRight:SetTexCoord(72 / 128, 79 / 128, 1 / 32, 8 / 32)
+    local flatText = button:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    PTGuiTheme.ApplyFont(flatText, 11, PTGuiTheme.Colors.TEXT_PRIMARY, "OUTLINE")
+    flatText:SetPoint("CENTER", button, "CENTER", 0, 0)
+    flatText:SetJustifyH("CENTER")
+    flatText:SetJustifyV("MIDDLE")
+    self.FlatText = flatText
 
-    local topMid = button:CreateTexture(button:GetName().."TopMid", "BACKGROUND")
-    topMid:SetPoint("TOPLEFT", topLeft, "TOPRIGHT")
-    topMid:SetPoint("BOTTOMRIGHT", topRight, "BOTTOMLEFT")
-    topMid:SetTexCoord(9 / 128, 70 / 128, 1 / 32, 8 / 32)
+    self.ButtonText = ""
+    self.ButtonStyle = "default"
+    self.IsHovered = false
+    self.IsPressed = false
+    self.HasFlatBackdrop = false
 
-    local botLeft = button:CreateTexture(button:GetName().."BotLeft", "BACKGROUND")
-    botLeft:SetWidth(7)
-    botLeft:SetHeight(7)
-    botLeft:SetPoint("BOTTOMLEFT", button, "BOTTOMLEFT")
-    botLeft:SetTexCoord(1 / 128, 8 / 128, 15 / 32, 22 / 32)
+    button:SetScript("OnEnter", function()
+        self.IsHovered = true
+        self:UpdateVisuals()
+    end)
 
-    local botRight = button:CreateTexture(button:GetName().."BotRight", "BACKGROUND")
-    botRight:SetWidth(7)
-    botRight:SetHeight(7)
-    botRight:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT")
-    botRight:SetTexCoord(72 / 128, 79 / 128, 15 / 32, 22 / 32)
-
-    local botMid = button:CreateTexture(button:GetName().."BotMid", "BACKGROUND")
-    botMid:SetPoint("TOPLEFT", botLeft, "TOPRIGHT")
-    botMid:SetPoint("BOTTOMRIGHT", botRight, "BOTTOMLEFT")
-    botMid:SetTexCoord(9 / 128, 70 / 128, 15 / 32, 22 / 32)
-
-    local midLeft = button:CreateTexture(button:GetName().."MidLeft", "BACKGROUND")
-    midLeft:SetPoint("TOPLEFT", topLeft, "BOTTOMLEFT")
-    midLeft:SetPoint("BOTTOMRIGHT", botLeft, "TOPRIGHT")
-    midLeft:SetTexCoord(1 / 128, 8 / 128, 9 / 32, 13 / 32)
-
-    local midRight = button:CreateTexture(button:GetName().."MidRight", "BACKGROUND")
-    midRight:SetPoint("TOPLEFT", topRight, "BOTTOMLEFT")
-    midRight:SetPoint("BOTTOMRIGHT", botRight, "TOPRIGHT")
-    midRight:SetTexCoord(72 / 128, 79 / 128, 9 / 32, 13 / 32)
-
-    local center = button:CreateTexture(button:GetName().."Center", "BACKGROUND")
-    center:SetPoint("TOPLEFT", topLeft, "BOTTOMRIGHT")
-    center:SetPoint("BOTTOMRIGHT", botRight, "TOPLEFT")
-    center:SetTexCoord(9 / 128, 70 / 128, 9 / 32, 13 / 32)
-
-    button.textures = {topLeft, topMid, topRight, botLeft, botMid, botRight, midLeft, center, midRight}
+    button:SetScript("OnLeave", function()
+        self.IsHovered = false
+        self.IsPressed = false
+        self:UpdateVisuals()
+    end)
 
     button:SetScript("OnMouseDown", function()
         if button:IsEnabled() == 1 then
-            self:SetTexture("PUSHED")
+            self.IsPressed = true
+            self:UpdateVisuals()
         end
     end)
 
     button:SetScript("OnMouseUp", function()
-        if button:IsEnabled() == 1 then
-            self:SetTexture("NORMAL")
-        end
+        self.IsPressed = false
+        self:UpdateVisuals()
     end)
 
     local realEnable = button.Enable
     button.Enable = function(buttonSelf)
         realEnable(buttonSelf)
-        self:SetTexture("NORMAL")
+        self:UpdateVisuals()
     end
+
     local realDisable = button.Disable
     button.Disable = function(buttonSelf)
         realDisable(buttonSelf)
-        self:SetTexture("DISABLED")
+        self.IsPressed = false
+        self:UpdateVisuals()
     end
 
-    self:SetTexture("NORMAL")
+    self:UpdateVisuals()
 end
 
-local buttonTextures = {["NORMAL"] = "Interface\\Buttons\\UI-Panel-Button-Up",
-    ["PUSHED"] = "Interface\\Buttons\\UI-Panel-Button-Down",
-    ["DISABLED"] = "Interface\\Buttons\\UI-Panel-Button-Disabled"
-}
-function PTGuiButton:SetTexture(type) -- "NORMAL", "PUSHED", "DISABLED"
-    local texLoc = buttonTextures[type]
-    for _, tex in ipairs(self:GetHandle().textures) do
-        tex:SetTexture(texLoc)
+function PTGuiButton:UpdateVisuals()
+    if self.UsingDefaultTextures then
+        return
     end
+    local button = self:GetHandle()
+    local C = PTGuiTheme.Colors
+    local enabled = button:IsEnabled() == 1
+    local style = self.ButtonStyle or "default"
+
+    local bg, border, textColor
+    if not enabled then
+        bg = C.BG_DISABLED
+        border = C.BORDER_SUBTLE
+        textColor = C.TEXT_DISABLED
+    elseif self.IsPressed then
+        if style == "danger" then
+            bg = C.BG_CLOSE
+            border = C.BORDER_DEFAULT
+            textColor = C.TEXT_CLOSE
+        else
+            bg = C.BG_PRESSED
+            border = C.BORDER_FOCUS
+            textColor = C.ACCENT
+        end
+    elseif self.IsHovered then
+        if style == "danger" then
+            bg = C.BG_CLOSE_HOVER
+            border = C.BORDER_DEFAULT
+            textColor = C.TEXT_PRIMARY
+        else
+            bg = C.BG_HOVER
+            border = C.BORDER_FOCUS
+            textColor = C.ACCENT
+        end
+    else
+        if style == "danger" then
+            bg = C.BG_CLOSE
+            border = C.BORDER_DEFAULT
+            textColor = C.TEXT_CLOSE
+        elseif style == "primary" then
+            bg = C.BG_CONTROL
+            border = C.BORDER_FOCUS
+            textColor = C.TEXT_PRIMARY
+        else
+            bg = C.BG_CONTROL
+            border = C.BORDER_DEFAULT
+            textColor = C.TEXT_PRIMARY
+        end
+    end
+
+    if not self.HasFlatBackdrop then
+        PTGuiTheme.ApplyFlatBackdrop(button, bg, border)
+        self.HasFlatBackdrop = true
+    else
+        button:SetBackdropColor(bg[1], bg[2], bg[3], bg[4] or 1)
+        button:SetBackdropBorderColor(border[1], border[2], border[3], border[4] or 1)
+    end
+
+    self.FlatText:SetTextColor(textColor[1], textColor[2], textColor[3])
+    self.FlatText:ClearAllPoints()
+    if enabled and self.IsPressed then
+        self.FlatText:SetPoint("CENTER", button, "CENTER", 1, -1)
+    else
+        self.FlatText:SetPoint("CENTER", button, "CENTER", 0, 0)
+    end
+end
+
+function PTGuiButton:SetButtonStyle(style)
+    self.ButtonStyle = style or "default"
+    self:UpdateVisuals()
+    return self
+end
+
+function PTGuiButton:SetText(text)
+    local localized = PTLocale.TranslateText(text)
+    self.ButtonText = localized ~= nil and tostring(localized) or ""
+    self.FlatText:SetText(self.ButtonText)
+    if self.UsingDefaultTextures then
+        self:GetHandle():SetText(self.ButtonText)
+    end
+    return self
+end
+
+function PTGuiButton:GetText()
+    return self.ButtonText or ""
 end
 
 function PTGuiButton:SetUseDefaultTextures(useDefault)
+    local button = self:GetHandle()
     if not useDefault and self.UsingDefaultTextures then
-        local button = self:GetHandle()
-        for _, tex in ipairs(button.textures) do
-            tex:Show()
-        end
+        self.UsingDefaultTextures = nil
         self.NormalTexture:SetTexture(nil)
         self.PushedTexture:SetTexture(nil)
         self.DisabledTexture:SetTexture(nil)
-        self.HighlightTexture:SetTexture("Interface\\Buttons\\UI-Panel-Button-Highlight")
-        self.UsingDefaultTextures = nil
-    elseif useDefault then
-        local button = self:GetHandle()
-        for _, tex in ipairs(button.textures) do
-            tex:Hide()
+        self.HighlightTexture:SetTexture(nil)
+        if self.OrigFontString then
+            self.OrigFontString:SetText("")
+            self.OrigFontString:Hide()
         end
+        self.FlatText:Show()
+        self.HasFlatBackdrop = false
+        self:UpdateVisuals()
+    elseif useDefault then
         self.UsingDefaultTextures = true
+        self.HasFlatBackdrop = false
+        button:SetBackdrop(nil)
+        self.FlatText:Hide()
     end
     return self
 end
@@ -162,14 +224,20 @@ function PTGuiButton:SetScript(scriptName, script, noSelf)
     self:GetHandle():SetScript(scriptName, function()
         self:PlayClickSound()
         if script then
-            script(self)
+            if noSelf then
+                script()
+            else
+                script(self)
+            end
         end
     end)
     return self
 end
 
 function PTGuiButton:PlayClickSound()
-    self.ClickSoundFunc(self.ClickSoundName)
+    if self.ClickSoundFunc then
+        self.ClickSoundFunc(self.ClickSoundName)
+    end
 end
 
 function PTGuiButton:SetClickSound(soundFunc, soundName)

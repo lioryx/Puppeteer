@@ -14,7 +14,9 @@ function PTGuiText:New()
     local container = PTGuiLib.Get("container")
     obj:AddComponent("container", container)
     obj:SetHandle(container:GetHandle():CreateFontString(nil, "MEDIUM", "GameFontNormal"))
-    obj:SetFont("Fonts\\FRIZQT__.TTF", 12)
+    local C = PTGuiTheme.Colors
+    obj:SetFont(PTGuiTheme.GetFont(), 12)
+    obj:SetTextColor(C.TEXT_LABEL[1], C.TEXT_LABEL[2], C.TEXT_LABEL[3])
     container:GetHandle():SetAllPoints(obj:GetHandle())
     return obj
 end
@@ -26,12 +28,13 @@ end
 function PTGuiText:OnDispose()
     self.super.OnDispose(self)
 
+    local C = PTGuiTheme.Colors
     self:SetText("")
-    self:SetFont("Fonts\\FRIZQT__.TTF", 12)
+    self:SetFont(PTGuiTheme.GetFont(), 12)
     self:SetJustifyH("CENTER")
     self:SetJustifyV("MIDDLE")
     self:SetNonSpaceWrap(false)
-    self:SetTextColor(1, 0.82, 0)
+    self:SetTextColor(C.TEXT_LABEL[1], C.TEXT_LABEL[2], C.TEXT_LABEL[3])
 end
 
 function PTGuiText:GetContainer()
@@ -59,13 +62,13 @@ end
 
 function PTGuiText:SetFontSize(size)
     local fontName, _, flags = self:GetFont()
-    self:SetFont(fontName, size, flags)
+    self:SetFont(fontName or PTGuiTheme.GetFont(), size, flags)
     return self
 end
 
 function PTGuiText:SetFontFlags(flags)
-    local fontName, size, _ = self:GetFont()
-    self:SetFont(fontName, size, flags)
+    local fontName, size = self:GetFont()
+    self:SetFont(fontName or PTGuiTheme.GetFont(), size or 12, flags)
     return self
 end
 

@@ -6,19 +6,23 @@ function PTGuiTitle:New()
     local obj = setmetatable({}, self)
     local frame = CreateFrame("Frame", self:GenerateName(), nil)
     obj:SetHandle(frame)
-    local tex = frame:CreateTexture(nil, "LOW")
-    tex:SetTexture("Interface\\DialogFrame\\UI-DialogBox-Header")
-    tex:SetTexCoord(58 / 256, 197 / 256, 0 / 64, 40 / 64)
-    tex:SetAllPoints()
+
+    local C = PTGuiTheme.Colors
+    local divider = PTGuiTheme.CreateDivider(frame, "HORIZONTAL", 1, C.BORDER_SUBTLE)
+    divider:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 0)
+    divider:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
+    obj.Divider = divider
+
     local text = PTGuiLib.Get("text", frame)
+    text:SetFont(PTGuiTheme.GetFont(), 13, "OUTLINE")
+    text:SetTextColor(C.ACCENT[1], C.ACCENT[2], C.ACCENT[3])
+    text:SetPoint("CENTER", frame, "CENTER", 0, 1)
     obj:AddComponent("text", text)
     obj:SetPrimary()
-    text:SetPoint("CENTER", frame, "CENTER")
     return obj
 end
 
--- Route SetText through the text subcomponent (rather than the imported direct-to-handle setter)
--- so the title is localized by PTGuiText:SetText.
+-- Route SetText through the text subcomponent so the title is localized by PTGuiText:SetText.
 function PTGuiTitle:SetText(text)
     self:GetComponent("text"):SetText(text)
     return self

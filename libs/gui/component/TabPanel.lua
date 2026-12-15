@@ -1,8 +1,10 @@
 PTGuiTabPanel = PTGuiTabComponent:Extend("tab_panel")
-PTGuiTabPanel:SetTabPosition("TOP", 5, 0)
+PTGuiTabPanel:SetTabStyle("sub")
 
 function PTGuiTabPanel:New()
-    return self.super.New(self)
+    local obj = self.super.New(self)
+    obj:SetTabStyle("sub")
+    return obj
 end
 
 function PTGuiTabPanel:PlayTabSound()

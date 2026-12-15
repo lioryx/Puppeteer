@@ -263,18 +263,17 @@ PowerTypeMap = {
     [3] = "energy"
 }
 
-ResurrectionSpells = {
-    ["PRIEST"] = "Resurrection",
-    ["PALADIN"] = "Redemption",
-    ["SHAMAN"] = "Ancestral Spirit",
-    ["DRUID"] = "Rebirth"
+local resurrectionSpellIDs = {
+    ["PRIEST"] = PTSpells.IDs.RESURRECTION,
+    ["PALADIN"] = PTSpells.IDs.REDEMPTION,
+    ["SHAMAN"] = PTSpells.IDs.ANCESTRAL_SPIRIT,
+    ["DRUID"] = PTSpells.IDs.REBIRTH
 }
-ResurrectionSpellsSet = {
-    ["Resurrection"] = "PRIEST",
-    ["Redemption"] = "PALADIN",
-    ["Ancestral Spirit"] = "SHAMAN",
-    ["Rebirth"] = "DRUID"
-}
+ResurrectionSpells = PTSpells.ResolveClassMap(resurrectionSpellIDs)
+ResurrectionSpellsSet = {}
+for class, spellName in pairs(ResurrectionSpells) do
+    ResurrectionSpellsSet[spellName] = class
+end
 
 -- The default color Blizzard uses for text
 DefaultTextColor = {1, 0.82, 0}
@@ -643,7 +642,7 @@ function IsFeigning(unit)
         end
         return false
     end
-    return cache:HasBuffIDOrName(5384, "Feign Death")
+    return cache:HasBuffIDOrName(PTSpells.IDs.FEIGN_DEATH, PTSpells.GetName(PTSpells.IDs.FEIGN_DEATH))
 end
 
 function HasAura(unit, auraType, auraTexture, auraID)
@@ -770,102 +769,20 @@ function ExtractSpellRank(spellname)
     return nil
 end
 
-local resourceCostPatterns = {[MANA_COST] = "mana", [RAGE_COST] = "rage", [ENERGY_COST] = "energy", [FOCUS_COST] = "focus"}
-function ExtractResourceCost(costText)
-    for costPattern, resourceName in pairs(resourceCostPatterns) do
-        local cost = cmatch(costText, costPattern)
-        if cost then
-            return tonumber(cost), resourceName
-        end
-    end
-    return 0
-end
-
 function GetSpellID(spellname)
-    local id = 1
-    local matchingSpells = compost:GetTable()
-    local spellRank = ExtractSpellRank(spellname)
-
-    if spellRank ~= nil then
-        spellname = string.gsub(spellname, "%b()", "")
+    local known, slot, bookType = PTSpells.IsSpellKnown(spellname)
+    if known and bookType == "spell" then
+        return slot
     end
-
-    for i = 1, GetNumSpellTabs() do
-        local _, _, _, numSpells = GetSpellTabInfo(i)
-        for j = 1, numSpells do
-            local spellName, rank, realID = GetSpellName(id, "spell")
-            if spellName == spellname then
-                if rank == spellRank then -- If the rank is specified, then we can check if this is the right spell
-                    return id
-                else
-                    table.insert(matchingSpells, id)
-                end
-            end
-            id = id + 1
-        end
-    end
-    local foundID = matchingSpells[getn(matchingSpells)]
-    compost:Reclaim(matchingSpells)
-    return foundID
+    return nil
 end
 
-local costCache = {}
-local costTypeCache = {}
-local costCacheDirty = false
 function MarkSpellCostCacheDirty()
-    costCacheDirty = true
 end
+
 -- Returns the numerical cost and the resource name; "unknown" if the spell is unknown; 0 if the spell is free
 function GetResourceCost(spellName)
-    if costCacheDirty then
-        ClearTable(costCache)
-        ClearTable(costTypeCache)
-        costCacheDirty = false
-    end
-    if costCache[spellName] then
-        return costCache[spellName], costTypeCache[spellName]
-    end
-
-    ScanningTooltip:SetOwner(UIParent, "ANCHOR_NONE");
-
-    local spellID, bookType
-    if GetSpellSlotTypeIdForName then -- Nampower 2.6.0 function
-        spellID, bookType = GetSpellSlotTypeIdForName(spellName)
-        if bookType == "unknown" then
-            return "unknown"
-        end
-        if bookType ~= "spell" then
-            return 0
-        end
-    else
-        spellID = GetSpellID(spellName)
-    end
-    if not spellID then
-        return "unknown"
-    end
-
-    ScanningTooltip:SetSpell(spellID, "spell")
-
-    local leftText = _G["PTScanningTooltipTextLeft2"]
-
-    if leftText:GetText() then
-        costCache[spellName], costTypeCache[spellName] = ExtractResourceCost(leftText:GetText())
-        return costCache[spellName], costTypeCache[spellName]
-    end
-    costCache[spellName] = 0
-    return 0
-end
-
-if HasModVersion("Nampower", Nampower_v3_0) then
-    function GetResourceCost(spellName)
-        local spellID = GetSpellIdForName(spellName)
-        local cost = GetSpellRecField(spellID, "manaCost")
-        local powerType = GetSpellRecField(spellID, "powerType")
-        if powerType == 1 then -- Rage is 10x for some reason
-            cost = cost / 10
-        end
-        return cost or "unknown", PowerTypeMap[powerType]
-    end
+    return PTSpells.GetResourceCost(spellName)
 end
 
 -- Returns the aura's name and its school type
@@ -1682,10 +1599,6 @@ end
 
 AllUnitsSet = ToSet(AllUnits)
 FocusUnitsSet = ToSet(FocusUnits)
-RunLater(function()
-    PTLocale.AuraValues(ResurrectionSpells)
-    PTLocale.AuraKeys(ResurrectionSpellsSet)
-end)
 
 InstanceWorldZones = ToSet({"Winter Veil Vale"}) -- Why is this an instance??
 

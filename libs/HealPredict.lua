@@ -8,7 +8,7 @@ end
 PTHealPredict = {}
 PTUtil.SetEnvironment(PTHealPredict)
 local _G = getfenv(0)
-local SpellInfo = PTClientAPI.SpellInfo
+local SpellInfo = PTSpells.GetInfo
 
 local compost = AceLibrary("Compost-2.0")
 
@@ -37,18 +37,22 @@ local print
 local colorize = PTUtil.Colorize
 
 local PRAYER_OF_HEALING_IDS = PTUtil.ToSet({596, 996, 10960, 10961, 25316})
-local ResurrectionSpells = PTUtil.ToSet({
-    "Resurrection", "Revive Champion", "Redemption", "Ancestral Spirit", "Rebirth"
+local ResurrectionSpells = PTSpells.ResolveSet({
+    PTSpells.IDs.RESURRECTION,
+    PTSpells.IDs.REVIVE_CHAMPION,
+    PTSpells.IDs.REDEMPTION,
+    PTSpells.IDs.ANCESTRAL_SPIRIT,
+    PTSpells.IDs.REBIRTH
 })
-PTLocale.AuraKeys(ResurrectionSpells)
 
-local TRACKED_HOTS = PTUtil.ToSet({
-    "Rejuvenation", "Regrowth", -- Druid
-    "Renew", "Greater Heal", -- Priest
-    "Mend Pet", -- Hunter
-    "First Aid" -- Generic
+local TRACKED_HOTS = PTSpells.ResolveSet({
+    PTSpells.IDs.REJUVENATION,
+    PTSpells.IDs.REGROWTH,
+    PTSpells.IDs.RENEW,
+    PTSpells.IDs.GREATER_HEAL,
+    PTSpells.IDs.MEND_PET,
+    746
 })
-PTLocale.AuraKeys(TRACKED_HOTS)
 
 function OnLoad()
     print = Puppeteer.print
@@ -421,7 +425,12 @@ local function getSelfGuid()
     return guid
 end
 
-local autoShotName = PTLocale.Translate("Auto Shot")
+local autoShotName = PTSpells.GetName(PTSpells.IDs.AUTO_SHOT)
+local swiftmendName = PTSpells.GetName(PTSpells.IDs.SWIFTMEND)
+local rejuvName = PTSpells.GetName(PTSpells.IDs.REJUVENATION)
+local regrowthName = PTSpells.GetName(PTSpells.IDs.REGROWTH)
+local mendPetName = PTSpells.GetName(PTSpells.IDs.MEND_PET)
+local greaterHealName = PTSpells.GetName(PTSpells.IDs.GREATER_HEAL)
 
 local eventFrame = CreateFrame("Frame", "PTHealPredictCasts")
 if PTUtil.IsSuperWowPresent() then eventFrame:RegisterEvent("UNIT_CASTEVENT") end
@@ -469,20 +478,20 @@ eventFrame:SetScript("OnEvent", function()
     if event == "CAST" or event == "CHANNEL" then
         -- Swiftmend could cause Rejuvenation or Regrowth to end very quickly, 
         -- so there needs to be a flag to allow the removal of the HoT
-        if spellName == "Swiftmend" then
+        if swiftmendName and spellName == swiftmendName then
             if IncomingHots[target] then
                 local hots = IncomingHots[target]
-                if hots["Rejuvenation"] then
-                    hots["Rejuvenation"]["swiftmend"] = true
+                if rejuvName and hots[rejuvName] then
+                    hots[rejuvName]["swiftmend"] = true
                 end
-                if hots["Regrowth"] then
-                    hots["Regrowth"]["swiftmend"] = true
+                if regrowthName and hots[regrowthName] then
+                    hots[regrowthName]["swiftmend"] = true
                 end
             end
         end
 
         if TRACKED_HOTS[spellName] then
-            if spellName == "Mend Pet" then -- Mend pet doesn't "target" the pet, so we have to acquire the pet
+            if mendPetName and spellName == mendPetName then -- Mend pet doesn't "target" the pet, so we have to acquire the pet
                 local units = PTGuidRoster.GetUnits(caster)
                 if not units then
                     return
@@ -498,7 +507,7 @@ eventFrame:SetScript("OnEvent", function()
                 local _, guid = UnitExists(petUnit)
                 target = guid
             end
-            if spellName ~= "Greater Heal" or spellID == 22009 then
+            if spellName ~= greaterHealName or spellID == PTSpells.IDs.GREATER_HEAL_HOT then
                 AddHot(target, caster, spellID, spellName, GetExpectedHeal(UnitName(caster), spellID.."-HoT"))
             end
         end
@@ -534,7 +543,14 @@ eventFrame:SetScript("OnEvent", function()
     end
 end)
 
-local trackedHostileSpells = PTUtil.ToSet({"Shackle Undead", "Mind Control", "Fear", "Polymorph", "Polymorph: Turtle", "Polymorph: Cow"})
+local trackedHostileSpells = PTSpells.ResolveSet({
+    PTSpells.IDs.SHACKLE_UNDEAD,
+    PTSpells.IDs.MIND_CONTROL,
+    PTSpells.IDs.FEAR,
+    PTSpells.IDs.POLYMORPH,
+    28271,
+    28270
+})
 local castIconFrame = CreateFrame("Frame", "PTCastIcons")
 if PTUtil.IsSuperWowPresent() then castIconFrame:RegisterEvent("UNIT_CASTEVENT") end
 castIconFrame:SetScript("OnEvent", function()

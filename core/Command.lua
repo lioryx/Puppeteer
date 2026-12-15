@@ -9,18 +9,18 @@ SlashCmdList["PUPPETEER"] = function(args)
     if args == "classicapi stats on" then
         PTClientAPI.Metrics = {}
         PTClientAPI.MetricsStarted = GetTime()
-        Puppeteer.Info("ClassicAPI counters started (reset).")
+        Puppeteer.Info(T("ClassicAPI counters started (reset)."))
     elseif args == "classicapi stats off" then
         PTClientAPI.Metrics = nil
-        Puppeteer.Info("ClassicAPI counters stopped.")
+        Puppeteer.Info(T("ClassicAPI counters stopped."))
     elseif args == "classicapi stats" then
         if PTClientAPI.Metrics then
-            Puppeteer.Info("ClassicAPI sample seconds: "..(GetTime()-PTClientAPI.MetricsStarted))
+            Puppeteer.Info(T("ClassicAPI sample seconds: ")..(GetTime()-PTClientAPI.MetricsStarted))
             for name, count in pairs(PTClientAPI.Metrics) do Puppeteer.Info(name..": "..count) end
-        else Puppeteer.Info("Use /pt classicapi stats on to start counters.") end
+        else Puppeteer.Info(T("Use /pt classicapi stats on to start counters.")) end
     elseif args == "classicapi on" or args == "classicapi off" then
         PTOptions.UseClassicAPI = args == "classicapi on"
-        Puppeteer.Info("ClassicAPI: "..(PTOptions.UseClassicAPI and "on" or "off").." (/reload)")
+        Puppeteer.Info(T("ClassicAPI: ")..(PTOptions.UseClassicAPI and TK("Status.On", "on") or TK("Status.Off", "off"))..T(" (/reload)"))
     elseif args == "classicapi" then
         for name, enabled in pairs(PTClientAPI.Capabilities) do
             Puppeteer.Info("ClassicAPI "..name..": "..tostring(enabled))
@@ -45,23 +45,8 @@ SlashCmdList["PUPPETEER"] = function(args)
             group:ApplyProfile()
             group:UpdateUIPositions()
         end
-    elseif args == "testui" then
-        PTOptions.TestUI = not PTOptions.TestUI
-        Puppeteer.TestUI = PTOptions.TestUI
-        if PTOptions.TestUI then
-            for _, ui in ipairs(Puppeteer.AllUnitFrames) do
-                ui.fakeStats = ui.GenerateFakeStats()
-                ui:Show()
-            end
-        end
-        Puppeteer.CheckGroup()
-        if not PTOptions.TestUI and PTUnitProxy then
-            for _, type in ipairs(PTUnitProxy.CustomUnitTypes) do
-                PTUnitProxy.UpdateUnitTypeFrames(type)
-            end
-        end
-        Puppeteer.Info(T("UI Testing is now ")..(not PTOptions.TestUI and
-            PTUtil.Colorize(TK("Status.Off", "off"), 1, 0.6, 0.6) or PTUtil.Colorize(TK("Status.On", "on"), 0.6, 1, 0.6))..".")
+    elseif args == "test" or args == "testmode" or args == "testui" then
+        Puppeteer.ToggleTestMode()
     elseif args == "toggle" then
         PTOptions.Hidden = not PTOptions.Hidden
         Puppeteer.CheckGroup()
@@ -103,13 +88,21 @@ SlashCmdList["PUPPETEER"] = function(args)
     elseif args == "help" or args == "?" then
         DEFAULT_CHAT_FRAME:AddMessage(PTUtil.Colorize("/pt", 0, 0.8, 0).." -- "..T("Opens the addon configuration"))
         DEFAULT_CHAT_FRAME:AddMessage(PTUtil.Colorize("/pt reset", 0, 0.8, 0).." -- "..T("Resets all frame positions"))
-        DEFAULT_CHAT_FRAME:AddMessage(PTUtil.Colorize("/pt testui", 0, 0.8, 0)..
-            " -- "..T("Toggles fake players to see how the UI would look"))
+        DEFAULT_CHAT_FRAME:AddMessage(PTUtil.Colorize("/pt test", 0, 0.8, 0)..
+            " -- "..T("Toggles test mode showing all frames filled with test units"))
         DEFAULT_CHAT_FRAME:AddMessage(PTUtil.Colorize("/pt toggle", 0, 0.8, 0).." -- "..T("Shows/hides the UI"))
         DEFAULT_CHAT_FRAME:AddMessage(PTUtil.Colorize("/pt show", 0, 0.8, 0).." -- "..T("Shows the UI"))
         DEFAULT_CHAT_FRAME:AddMessage(PTUtil.Colorize("/pt hide", 0, 0.8, 0).." -- "..T("Hides the UI"))
         DEFAULT_CHAT_FRAME:AddMessage(PTUtil.Colorize("/pt roles", 0, 0.8, 0).." -- "..T("Broadcast the roles you have assigned to chat"))
         DEFAULT_CHAT_FRAME:AddMessage(PTUtil.Colorize("/pt silent", 0, 0.8, 0).." -- "..T("Turns off/on message when addon loads"))
+    elseif args == "spellcheck" then
+        local total, resolved, missing = PTSpells.AuditCatalog()
+        Puppeteer.Info("PTSpells: "..resolved.."/"..total.." catalog IDs resolved.")
+        if table.getn(missing) > 0 then
+            for _, entry in ipairs(missing) do
+                Puppeteer.Info("  missing ["..entry.group.."] ID "..tostring(entry.id))
+            end
+        end
     elseif args == "importhm" then
         Puppeteer.ImportHealersMateSettings()
         Puppeteer.Info("Imported HealersMate settings")

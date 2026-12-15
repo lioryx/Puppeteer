@@ -5,58 +5,87 @@ local RotateTexture = util.RotateTexture
 function PTButtonEditor:New()
     local obj = setmetatable({}, self)
     local frame = CreateFrame("Frame", self:GenerateName())
+    frame:EnableMouse(true)
     obj:SetHandle(frame)
     obj:SetSimpleBackground(PTGuiComponent.BACKGROUND_DIALOG)
 
+    local C = PTGuiTheme.Colors
+
     local title = PTGuiLib.Get("title", frame)
-        :SetSize(192, 36)
-        :SetPoint("CENTER", frame, "TOP")
+        :SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -1)
+        :SetPoint("TOPRIGHT", frame, "TOPRIGHT", -1, -1)
+        :SetHeight(32)
         :SetText("Edit Buttons")
     obj:AddComponent("Title", title)
 
-    local scrollFrame = PTGuiLib.Get("scroll_frame", frame)
-        :SetPoint("TOPLEFT", frame, "TOPLEFT", 5, -50)
-        :SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -5, 100)
-        :SetSimpleBackground()
+    local listCard = PTGuiLib.Get("container", frame)
+        :SetSimpleBackground(PTGuiComponent.BACKGROUND_TOOLTIP)
+        :SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -42)
+        :SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -12, 102)
+    obj:AddComponent("ListCard", listCard)
+
+    local listHandle = listCard:GetHandle()
+    local headerBg = listHandle:CreateTexture(nil, "BACKGROUND")
+    headerBg:SetTexture(PTGuiTheme.WHITE8X8)
+    headerBg:SetPoint("TOPLEFT", listHandle, "TOPLEFT", 1, -1)
+    headerBg:SetPoint("TOPRIGHT", listHandle, "TOPRIGHT", -1, -1)
+    headerBg:SetHeight(26)
+    headerBg:SetVertexColor(C.BG_TOOLBAR[1], C.BG_TOOLBAR[2], C.BG_TOOLBAR[3], C.BG_TOOLBAR[4] or 0.96)
+
+    local headerDivider = PTGuiTheme.CreateDivider(listHandle, "HORIZONTAL", 1, C.BORDER_SUBTLE)
+    headerDivider:SetPoint("TOPLEFT", listHandle, "TOPLEFT", 1, -27)
+    headerDivider:SetPoint("TOPRIGHT", listHandle, "TOPRIGHT", -1, -27)
+
+    PTGuiLib.Get("text", listCard)
+        :SetText("Controls")
+        :SetSize(78, 26)
+        :SetPoint("TOPLEFT", listHandle, "TOPLEFT", 10, -1)
+        :SetFontSize(11)
+        :SetFontFlags("OUTLINE")
+        :SetJustifyH("LEFT")
+        :SetJustifyV("MIDDLE")
+        :SetTextColor(C.TEXT_MUTED[1], C.TEXT_MUTED[2], C.TEXT_MUTED[3])
+    PTGuiLib.Get("text", listCard)
+        :SetText("Button ID")
+        :SetSize(110, 26)
+        :SetPoint("TOPLEFT", listHandle, "TOPLEFT", 92, -1)
+        :SetFontSize(11)
+        :SetFontFlags("OUTLINE")
+        :SetJustifyH("LEFT")
+        :SetJustifyV("MIDDLE")
+        :SetTextColor(C.TEXT_MUTED[1], C.TEXT_MUTED[2], C.TEXT_MUTED[3])
+    PTGuiLib.Get("text", listCard)
+        :SetText("Custom Name")
+        :SetSize(175, 26)
+        :SetPoint("TOPLEFT", listHandle, "TOPLEFT", 208, -1)
+        :SetFontSize(11)
+        :SetFontFlags("OUTLINE")
+        :SetJustifyH("LEFT")
+        :SetJustifyV("MIDDLE")
+        :SetTextColor(C.TEXT_MUTED[1], C.TEXT_MUTED[2], C.TEXT_MUTED[3])
+    PTGuiLib.Get("text", listCard)
+        :SetText("Show Unbound")
+        :SetSize(96, 26)
+        :SetPoint("TOPRIGHT", listHandle, "TOPRIGHT", -18, -1)
+        :SetFontSize(11)
+        :SetFontFlags("OUTLINE")
+        :SetJustifyH("CENTER")
+        :SetJustifyV("MIDDLE")
+        :SetTextColor(C.TEXT_MUTED[1], C.TEXT_MUTED[2], C.TEXT_MUTED[3])
+
+    local scrollFrame = PTGuiLib.Get("scroll_frame", listCard)
+        :SetPoint("TOPLEFT", listHandle, "TOPLEFT", 2, -28)
+        :SetPoint("BOTTOMRIGHT", listHandle, "BOTTOMRIGHT", -2, 2)
+    scrollFrame:HookScript("OnSizeChanged", function()
+        obj:UpdateLineWidths()
+    end)
     obj:AddComponent("ScrollFrame", scrollFrame)
 
-    local controlsLabel = PTGuiLib.Get("text", frame)
-        :SetText("Controls")
-        :SetWidth(66)
-        :SetHeight(30)
-        :SetPoint("TOPLEFT", scrollFrame:GetHandle(), "TOPLEFT", 5, 33)
-        :SetFontSize(14)
-        :SetFontFlags("OUTLINE")
-        :SetJustifyV("BOTTOM")
-    local buttonIDLabel = PTGuiLib.Get("text", frame)
-        :SetText("Button ID")
-        :SetWidth(100)
-        :SetHeight(30)
-        :SetPoint("LEFT", controlsLabel, "RIGHT", 0, 0)
-        :SetFontSize(14)
-        :SetFontFlags("OUTLINE")
-        :SetJustifyV("BOTTOM")
-    local customNameLabel = PTGuiLib.Get("text", frame)
-        :SetText("Custom Name")
-        :SetWidth(130)
-        :SetHeight(30)
-        :SetPoint("LEFT", buttonIDLabel, "RIGHT", 0, 0)
-        :SetFontSize(14)
-        :SetFontFlags("OUTLINE")
-        :SetJustifyV("BOTTOM")
-    local showUnboundLabel = PTGuiLib.Get("text", frame)
-        :SetText("Show Unbound")
-        :SetWidth(82)
-        :SetHeight(30)
-        :SetPoint("LEFT", customNameLabel, "RIGHT", 0, 0)
-        :SetFontSize(14)
-        :SetFontFlags("OUTLINE")
-        :SetJustifyV("BOTTOM")
-
     local done = PTGuiLib.Get("button", frame)
-        :SetPoint("BOTTOM", frame, "BOTTOM", 0, 5)
+        :SetPoint("BOTTOM", frame, "BOTTOM", 0, 12)
         :SetText("Done")
-        :SetSize(200, 20)
+        :SetSize(160, 26)
+        :SetButtonStyle("primary")
         :OnClick(function()
             local Buttons = PTOptions.Buttons
             local buttonInfo = PTOptions.ButtonInfo
@@ -80,8 +109,8 @@ function PTButtonEditor:New()
         end)
 
     local addButton = PTGuiLib.Get("button", frame)
-        :SetPoint("BOTTOM", done, "TOP", 0, 10)
-        :SetSize(200, 50)
+        :SetPoint("BOTTOM", done, "TOP", 0, 8)
+        :SetSize(320, 46)
         :SetText("Add a Button")
         :OnClick(function(self)
             if not obj.AddMode then
@@ -157,11 +186,14 @@ end
 
 function PTButtonEditor:OnAcquire()
     self.super.OnAcquire(self)
-    self:SetSize(425, 400)
+    self:SetSize(540, 440)
     self:GetScrollFrame():FixNextUpdate()
     for _, button in ipairs(PTOptions.Buttons) do
         self:AddButtonLine(button, button)
     end
+    PTUtil.RunLater(function()
+        self:UpdateLineWidths()
+    end)
 end
 
 function PTButtonEditor:OnDispose()
@@ -173,11 +205,32 @@ end
 PTButtonEditor:CreateGetter("ScrollFrame")
 PTButtonEditor:CreateGetter("AddButton")
 
+function PTButtonEditor:GetLineWidth()
+    local scrollFrame = self:GetScrollFrame()
+    local containerWidth = scrollFrame:GetContainer():GetWidth() or 0
+    if containerWidth <= 0 then
+        local sfWidth = scrollFrame:GetWidth() or 0
+        if sfWidth > 0 then
+            containerWidth = sfWidth - PTGuiScrollFrame.SCROLLBAR_PADDING
+        end
+    end
+    return math.max(containerWidth - 10, 420)
+end
+
+function PTButtonEditor:UpdateLineWidths()
+    local lineWidth = self:GetLineWidth()
+    for _, line in ipairs(self.Lines) do
+        line:SetWidth(lineWidth)
+    end
+end
+
 function PTButtonEditor:SetAddMode(addMode)
     self.AddMode = addMode
-    self:GetAddButton():GetHandle():EnableKeyboard(self.AddMode)
-    self:GetAddButton():GetHandle():EnableMouseWheel(self.AddMode)
-    self:GetAddButton():SetText(self.AddMode and "Press any button, key,\nor mouse wheel to bind\nPress Esc to Cancel" 
+    local addButton = self:GetAddButton()
+    addButton:GetHandle():EnableKeyboard(self.AddMode)
+    addButton:GetHandle():EnableMouseWheel(self.AddMode)
+    addButton:SetButtonStyle(self.AddMode and "primary" or "default")
+    addButton:SetText(self.AddMode and "Press any button, key,\nor mouse wheel to bind\nPress Esc to Cancel"
         or "Left click to start\nbinding a button")
 end
 
@@ -207,9 +260,9 @@ end
 
 function PTButtonEditor:AddButtonLine(id, button)
     local line = PTGuiLib.Get("puppeteer_button_line", self:GetScrollFrame())
-            :SetSize(380, 25)
-            :SetButton(button)
-            :SetControlHandler(self)
+        :SetSize(self:GetLineWidth(), 26)
+        :SetButton(button)
+        :SetControlHandler(self)
 
     table.insert(self.Lines, line)
     if id then
@@ -238,14 +291,19 @@ function PTButtonEditor:ClearButtonLines()
     end
     PTUtil.ClearTable(self.Lines)
     PTUtil.ClearTable(self.LineMap)
+    self:GetScrollFrame():SetContentHeight(0)
 end
 
 function PTButtonEditor:UpdateLinePositions()
-    local INTERVAL = 26
+    local INTERVAL = 30
+    local lineWidth = self:GetLineWidth()
     for i, line in ipairs(self.Lines) do
+        line:ClearAllPoints()
+        line:SetWidth(lineWidth)
         line:SetPoint("TOPLEFT", self:GetScrollFrame(), "TOPLEFT", 5, -5 - (INTERVAL * (i - 1)))
     end
-    self:GetScrollFrame():UpdateScrollChildRect()
+    local count = table.getn(self.Lines)
+    self:GetScrollFrame():SetContentHeight(count * INTERVAL + 10)
 end
 
 -- Control handler functions
@@ -272,7 +330,7 @@ function PTButtonEditor:OnLineDown(line)
         for i = index, lineCount - 1 do
             self:SwapIndexes(i, i + 1)
         end
-    elseif index < table.getn(self.Lines) then
+    elseif index < lineCount then
         self:SwapIndexes(index, index + 1)
     end
 end
@@ -290,8 +348,25 @@ function PTButtonLine:New()
     local frame = CreateFrame("Frame", self:GenerateName())
     obj:SetHandle(frame)
 
+    local C = PTGuiTheme.Colors
+
+    local hoverBg = frame:CreateTexture(nil, "BACKGROUND")
+    hoverBg:SetTexture(PTGuiTheme.WHITE8X8)
+    hoverBg:SetAllPoints()
+    hoverBg:SetVertexColor(1, 1, 1, 0.04)
+    hoverBg:Hide()
+    obj.HoverBg = hoverBg
+
+    frame:EnableMouse(true)
+    frame:SetScript("OnEnter", function()
+        hoverBg:Show()
+    end)
+    frame:SetScript("OnLeave", function()
+        hoverBg:Hide()
+    end)
+
     local delete = PTGuiLib.Get("button", frame)
-        :SetPoint("LEFT", frame, "LEFT", 0, 0)
+        :SetPoint("LEFT", frame, "LEFT", 3, 0)
         :SetSize(20, 20)
         :ApplyTooltip("Delete this button")
         :OnClick(function()
@@ -321,9 +396,9 @@ function PTButtonLine:New()
     up.HighlightTexture:SetTexture("Interface\\Buttons\\UI-Common-MouseHilight")
     up.HighlightTexture:SetTexCoord(0, 1, 0, 1)
     up:SetUseDefaultTextures(true)
-    
+
     local down = PTGuiLib.Get("button", frame)
-        :SetPoint("LEFT", up, "RIGHT", 1, 0)
+        :SetPoint("LEFT", up, "RIGHT", 3, 0)
         :SetSize(20, 20)
         :ApplyTooltip("Move this button down", "Hold shift to move to bottom")
         :OnClick(function()
@@ -339,42 +414,46 @@ function PTButtonLine:New()
     down.HighlightTexture:SetTexCoord(0, 1, 0, 1)
     down:SetUseDefaultTextures(true)
 
-
     local buttonNameLabel = PTGuiLib.Get("text", frame)
-        :SetPoint("LEFT", down, "RIGHT", 5, 0)
+        :SetPoint("LEFT", frame, "LEFT", 85, 0)
         :SetText("Left")
-        :SetWidth(90)
-        :SetHeight(30)
-        :SetJustifyH("RIGHT")
-        :SetNonSpaceWrap(true)
+        :SetSize(108, 24)
+        :SetFontSize(11)
+        :SetJustifyH("LEFT")
+        :SetJustifyV("MIDDLE")
+        :SetNonSpaceWrap(false)
+        :SetTextColor(C.TEXT_LABEL[1], C.TEXT_LABEL[2], C.TEXT_LABEL[3])
     obj:AddComponent("ButtonNameLabel", buttonNameLabel)
 
+    local showUnboundCheckbox = PTGuiLib.Get("checkbox", frame)
+        :SetPoint("RIGHT", frame, "RIGHT", -28, 0)
+        :SetSize(36, 18)
+        :ApplyTooltip("If enabled, the binding tooltip will show this key when unbound")
+    obj:AddComponent("ShowUnboundCheckbox", showUnboundCheckbox)
+
     local nameEditbox = PTGuiLib.Get("editbox", frame)
-        :SetPoint("LEFT", buttonNameLabel, "RIGHT", 5, 0)
-        :SetSize(130, 20)
+        :SetPoint("LEFT", frame, "LEFT", 201, 0)
+        :SetPoint("RIGHT", showUnboundCheckbox, "LEFT", -28, 0)
+        :SetHeight(24)
         :SetScript("OnEnterPressed", function(self)
             self:ClearFocus()
         end)
         :ApplyTooltip("This name will be shown on the binding tooltip")
     obj:AddComponent("NameEditbox", nameEditbox)
-    
-    local showUnboundCheckbox = PTGuiLib.Get("checkbox", frame)
-        :SetPoint("LEFT", nameEditbox, "RIGHT", 30, 0)
-        :SetSize(20, 20)
-        :ApplyTooltip("If enabled, the binding tooltip will show this key when unbound")
-    obj:AddComponent("ShowUnboundCheckbox", showUnboundCheckbox)
-
 
     return obj
 end
 
 function PTButtonLine:OnAcquire()
     self.super.OnAcquire(self)
-    self:SetSize(380, 25)
+    self:SetSize(460, 26)
 end
 
 function PTButtonLine:OnDispose()
     self.super.OnDispose(self)
+    if self.HoverBg then
+        self.HoverBg:Hide()
+    end
     self.Button = nil
 end
 

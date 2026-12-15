@@ -51,60 +51,43 @@ local function localizeDefaultButtonNames(buttonInfo)
     end
 end
 
-local debuffTypeCureSpells = {
+local debuffTypeCureSpellIDs = {
     ["PALADIN"] = {
-        ["Purify"] = {"Poison", "Disease"},
-        ["Cleanse"] = {"Poison", "Disease", "Magic"}
+        [PTSpells.IDs.PURIFY] = {"Poison", "Disease"},
+        [PTSpells.IDs.CLEANSE] = {"Poison", "Disease", "Magic"}
     },
     ["PRIEST"] = {
-        ["Cure Disease"] = {"Disease"},
-        ["Abolish Disease"] = {"Disease"},
-        ["Dispel Magic"] = {"Magic"}
+        [PTSpells.IDs.CURE_DISEASE_PRIEST] = {"Disease"},
+        [PTSpells.IDs.ABOLISH_DISEASE] = {"Disease"},
+        [PTSpells.IDs.DISPEL_MAGIC] = {"Magic"}
     },
     ["DRUID"] = {
-        ["Cure Poison"] = {"Poison"},
-        ["Abolish Poison"] = {"Poison"},
-        ["Remove Curse"] = {"Curse"}
+        [PTSpells.IDs.CURE_POISON_DRUID] = {"Poison"},
+        [PTSpells.IDs.ABOLISH_POISON] = {"Poison"},
+        [PTSpells.IDs.REMOVE_CURSE] = {"Curse"}
     },
     ["SHAMAN"] = {
-        ["Cure Poison"] = {"Poison"},
-        ["Cure Disease"] = {"Disease"}
+        [PTSpells.IDs.CURE_POISON_SHAMAN] = {"Poison"},
+        [PTSpells.IDs.CURE_DISEASE_SHAMAN] = {"Disease"}
     },
     ["MAGE"] = {
-        ["Remove Lesser Curse"] = {"Curse"}
+        [PTSpells.IDs.REMOVE_LESSER_CURSE] = {"Curse"}
     }
 }
-for _, spells in pairs(debuffTypeCureSpells) do
-    PTLocale.AuraKeys(spells)
-end
 function UpdateTrackedDebuffTypes()
-    for _, class in ipairs(util.GetClasses()) do
-        if not debuffTypeCureSpells[class] then
-            debuffTypeCureSpells[class] = {}
-        end
-    end
-
     local trackedDebuffTypes = {}
-    do
-        local id = 1;
-        for i = 1, GetNumSpellTabs() do
-            local _, _, _, numSpells = GetSpellTabInfo(i);
-            for j = 1, numSpells do
-                local spellName = GetSpellName(id, "spell");
-                local types = debuffTypeCureSpells[playerClass][spellName]
-                if types then
-                    for _, type in ipairs(types) do
-                        trackedDebuffTypes[type] = 1
-                    end
+    local classSpells = debuffTypeCureSpellIDs[playerClass]
+    if classSpells then
+        for spellId, types in pairs(classSpells) do
+            if PTSpells.IsSpellKnown(spellId) then
+                for _, debuffType in ipairs(types) do
+                    trackedDebuffTypes[debuffType] = 1
                 end
-                id = id + 1
             end
         end
     end
     TrackedDebuffTypesSet = trackedDebuffTypes
-    trackedDebuffTypes = util.ToArray(trackedDebuffTypes)
-
-    TrackedDebuffTypes = trackedDebuffTypes
+    TrackedDebuffTypes = util.ToArray(trackedDebuffTypes)
 end
 
 function LetsCrashOut()
@@ -119,6 +102,26 @@ function LetsCrashOut()
         end)
     Puppeteer.UnregisterEventHandlers()
     SeeYaImCrashingOut() -- im crashing out
+end
+
+function ShowMissingNampowerDialog(reason)
+    local msg = (reason or "Nampower v3.0+ is required.").."\n\n"..PTSpells.NAMPOWER_URL
+    if DEFAULT_CHAT_FRAME then
+        DEFAULT_CHAT_FRAME:AddMessage(util.Colorize("[Puppeteer] ", 1, 0.4, 0.4)..util.Colorize(msg, 1, 0.3, 0.3))
+    end
+    if PTGuiLib and UIParent then
+        local dialog
+        dialog = PTGuiLib.Get("simple_dialog", UIParent)
+            :SetPoint("CENTER")
+            :SetTitle("Puppeteer - Nampower Required")
+            :SetText(msg)
+            :AddButton("Okay", function()
+                dialog:Dispose()
+            end)
+    end
+    if Puppeteer and Puppeteer.UnregisterEventHandlers then
+        Puppeteer.UnregisterEventHandlers()
+    end
 end
 
 function SetDefaults()
@@ -199,6 +202,10 @@ function SetDefaults()
             ["Hidden"] = false,
             ["HideWhileSolo"] = false,
             ["OutOfRangeArrow"] = true,
+            ["MinimapButton"] = {
+                ["Enabled"] = true,
+                ["Position"] = 225
+            },
             ["ChosenProfiles"] = {
                 ["Party"] = PTProfileManager.DEFAULT_PROFILE_NAME,
                 ["Pets"] = PTProfileManager.DEFAULT_PROFILE_NAME,
@@ -415,107 +422,96 @@ function SetOption(location, value)
     optionTable[location] = value
 end
 
--- Buffs/debuffs that significantly modify healing
-DefaultTrackedHealingBuffs = {"Amplify Magic", "Dampen Magic", "Master Demonologist", "Apotheosis"}
-DefaultTrackedHealingDebuffs = {"Mortal Strike", "Wound Poison", "Curse of the Deadwood", "Veil of Shadow", "Mortal Wound", 
-    "Gehennas' Curse", "Necrotic Poison", "Blood Fury", "Necrotic Aura", "Brood Affliction: Green",
-    "Shadowbane Curse", "Leeching Bite", "Foulfire Bolt", "Spores of Corruption" -- Turtle WoW
+local DefaultTrackedHealingBuffIDs = {
+    1008, 604, 23759, 52964
 }
--- Tracked buffs for all classes
-DefaultTrackedBuffs = {
-    "Blessing of Protection", "Hand of Protection", "Divine Protection", "Divine Shield", "Divine Intervention", -- Paladin
-        "Bulwark of the Righteous", "Blessing of Sacrifice", "Hand of Sacrifice",
-    "Power Infusion", "Ascendance", "Spirit of Redemption", "Inner Focus", "Abolish Disease", "Power Word: Shield", "Mind Control", -- Priest
-    "Shield Wall", "Recklessness", "Last Stand", -- Warrior
-    "Evasion", "Vanish", -- Rogue
-    "Deterrence", "Feign Death", "Mend Pet", -- Hunter
-    "Tranquility", "Frenzied Regeneration", "Berserk", "Barkskin", "Barkskin (Feral)", "Innervate", "Abolish Poison", -- Druid
-    "Soulstone Resurrection", "Sacrifice", "Hellfire", "Health Funnel", -- Warlock
-    "Ice Block", "Evocation", "Ice Barrier", "Mana Shield", -- Mage
-    "Quel'dorei Meditation", "Grace of the Sunwell", "Cannibalize", -- Racial
-    "First Aid", "Food", "Drink", "Invulnerability", "Living Free Action", "Persistent Shield", "Rapid Healing" -- Generic
+local DefaultTrackedHealingDebuffIDs = {
+    12294, 13218, 13583, 7068, 25646, 19716, 28776, 20572, 29184, 23169,
+    57084, 57056, 52791, 52812
 }
--- Tracked buffs for specific classes
-DefaultClassTrackedBuffs = {
-    ["PALADIN"] = {"Blessing of Wisdom", "Blessing of Might", "Blessing of Salvation", "Blessing of Sanctuary", 
-        "Blessing of Kings", "Blessing of Light", "Greater Blessing of Wisdom", "Greater Blessing of Might", 
-        "Greater Blessing of Salvation", "Greater Blessing of Sanctuary", "Greater Blessing of Kings", 
-        "Greater Blessing of Light", "Daybreak", "Blessing of Freedom", "Hand of Freedom", "Redoubt", "Holy Shield"},
-    ["PRIEST"] = {"Prayer of Fortitude", "Power Word: Fortitude", "Prayer of Spirit", "Divine Spirit", 
-        "Prayer of Shadow Protection", "Shadow Protection", "Lightwell", "Holy Champion", "Champion's Grace", "Empower Champion", 
-        "Champion's Bond", "Fear Ward", "Inner Fire", "Renew", "Greater Heal", "Lightwell Renew", "Inspiration", 
-        "Fade", "Reactive Fade", "Spirit Tap", "Enlighten", "Enlightened"},
-    ["WARRIOR"] = {"Battle Shout"},
-    ["DRUID"] = {"Gift of the Wild", "Mark of the Wild", "Thorns", "Rejuvenation", "Regrowth", "Dash", "Blooming Bud"},
-    ["SHAMAN"] = {"Water Walking", "Healing Way", "Ancestral Fortitude"},
-    ["MAGE"] = {"Arcane Brilliance", "Arcane Intellect", "Frost Armor", "Ice Armor", "Mage Armor", "Fire Ward", "Frost Ward", 
-        "Arcane Power"},
-    ["WARLOCK"] = {"Demon Armor", "Demon Skin", "Unending Breath", "Shadow Ward", "Fire Shield", "Consume Shadows"},
-    ["HUNTER"] = {"Rapid Fire", "Quick Shots", "Quick Strikes", "Aspect of the Pack", 
-        "Aspect of the Wild", "Bestial Wrath", "Feed Pet Effect"}
+local DefaultTrackedBuffIDs = {
+    1022, 498, 642, 19752, 51346, 6940,
+    10060, 52962, 27827, 14751, 552, 17, 605,
+    871, 1719, 12975,
+    5277, 1856,
+    19263, 5384, 136,
+    740, 22842, 26296, 22812, 45718, 29166, 2893,
+    20707, 7812, 1949, 755,
+    11958, 12051, 11426, 1463,
+    46021, 46042, 20577,
+    746, 433, 430, 3169, 24364, 26467, 24546
 }
-
--- Tracked debuffs for all classes
-DefaultTrackedDebuffs = {
-    "Forbearance", "Hammer of Justice", -- Paladin
-    "Silence", "Mind Control", "Psychic Scream", -- Priest
-    "Blind", "Sap", "Cheap Shot", -- Rogue
-    "Death Wish", "Intimidating Shout", -- Warrior
-    "Enrage", "Entangling Roots", -- Druid
-    "Frost Nova", "Polymorph", -- Mage
-    "Fear", "Seduction", "Enslave Demon", -- Warlock
-    "Recently Bandaged", "Greater Dreamless Sleep", "Dreamless Sleep", "Resurrection Sickness", "Ghost", "Net", -- Generic
-    "Deafening Screech", "Hooked Net", "Web Explosion", "Chains of Ice", "Acid Spit", -- Applied by mobs
-    "Gust of Wind", -- Windhorn Canyon
-    "Fungal Spores", -- Stormwrought Castle
-    "Sonic Burst", -- Uldaman
-    "Hex", "Freeze Solid", "Petrify", -- Zul'Farrak
-    "Howl of Terror", -- Gilneas City
-    "Living Bomb", "Ancient Dread", "Withering Heat", -- Molten Core
-    "Bellowing Roar", -- Onyxia/Nefarian
-    "Intimidating Roar", "Curse of Blood", "Wyvern Sting", -- ZG
-    "Brood Affliction: Bronze", "Corrupted Healing", "Shadow of Ebonroc", -- BWL
-    "Frost Breath", "Death Coil", -- Karazhan Crypts
-    "Phantom Scream", "Smoke Bomb", "Terrifying Presence", "Moroes Curse", -- Kara10
-    "Acid Breath", "Call of Nightmare", "Dreamstate", "Fever Dream", -- Emerald Sanctum
-    "Withered Defiling", "Paralyzing Poison", "Seed of Corruption", "Fearful Roar", "Poison Cloud", "Phasebound", -- Timbermaw Hold
-    "Lucid Nightmare", "Dream Fever", "Mind-Shattering Rumble", "Fixate",
-    "Poison Bolt", "Plague", -- AQ40
-    "Corrupted Mind", "Frost Blast", "Veil of Darkness", "Web Wrap", "Poison Charge", "Life Drain", "Intercept Stun", -- Naxxramas
-    "Red Moon", "Blue Moon", "Blood Siphon", "Invoked Silence", "Dragon Roar", "Surge of Mana", "Gaze of Incantagos" -- Kara40
+local DefaultClassTrackedBuffIDs = {
+    ["PALADIN"] = {
+        19742, 19740, 1038, 20911, 20217, 19977,
+        25894, 25782, 25895, 25899, 25898, 25890,
+        50931, 1044, 20127, 20925
+    },
+    ["PRIEST"] = {
+        21562, 1243, 27681, 14752, 27683, 976,
+        724, 45568, 45563, 45565, 45564, 6346,
+        588, 139, 2060, 27873, 14892, 586, 21853, 15270, 20210
+    },
+    ["WARRIOR"] = {6673},
+    ["DRUID"] = {21849, 1126, 467, 774, 8936, 1850, 52347},
+    ["SHAMAN"] = {546, 29206, 16177},
+    ["MAGE"] = {23028, 1459, 168, 7302, 6117, 543, 6143, 12042},
+    ["WARLOCK"] = {706, 687, 5697, 6229, 2947, 17767},
+    ["HUNTER"] = {3045, 6150, 45976, 13159, 20043, 19574, 1539}
 }
--- Tracked debuffs for specific classes
-DefaultClassTrackedDebuffs = {
-    ["PRIEST"] = {"Weakened Soul", "Holy Attenuation"}
+local DefaultTrackedDebuffIDs = {
+    25771, 853,
+    15487, 605, 8122,
+    2094, 6770, 1833,
+    12328, 16508,
+    17056, 339,
+    122, 118,
+    5782, 6358, 1098,
+    11196, 24360, 15822, 15007, 8326, 6533,
+    3589, 13608, 15474, 22744, 9591,
+    6982, 45997, 23918, 11641, 11836, 11020, 5484,
+    20475, 19365, 19367, 18431, 14100, 24673, 19386,
+    23170, 23401, 23340,
+    21099, 6789, 57062, 57096, 57083, 57100,
+    24839, 46079, 56500, 45858,
+    52797, 3609, 33046, 49042, 23861, 34766, 34774, 34772, 37080, 12021,
+    29636, 22997,
+    29184, 27808, 28350, 28622, 28431, 28542, 20253,
+    51079, 51078, 24322, 52386, 52381, 51175, 51181
+}
+local DefaultClassTrackedDebuffIDs = {
+    ["PRIEST"] = {6788, 52961}
+}
+local DefaultImportantDebuffIDs = {
+    20475, 22997, 28622, 27808, 28431, 52797, 33046, 24322, 51175
+}
+local DefaultIgnoredDispellableDebuffIDs = {
+    116, 11131, 24360, 15822, 56508, 56512, 56516, 8056, 41694, 40004
 }
 
--- Debuffs which should highlight the unit frame
-DefaultImportantDebuffs = {
-    "Living Bomb", "Plague", "Web Wrap", "Frost Blast", "Poison Charge", "Withered Defiling", "Seed of Corruption", 
-    "Blood Siphon", "Surge of Mana"
-}
+PTSpells.RegisterCatalog("TrackedHealingBuffs", DefaultTrackedHealingBuffIDs)
+PTSpells.RegisterCatalog("TrackedHealingDebuffs", DefaultTrackedHealingDebuffIDs)
+PTSpells.RegisterCatalog("TrackedBuffs", DefaultTrackedBuffIDs)
+PTSpells.RegisterCatalog("TrackedDebuffs", DefaultTrackedDebuffIDs)
+PTSpells.RegisterCatalog("ImportantDebuffs", DefaultImportantDebuffIDs)
+PTSpells.RegisterCatalog("IgnoredDispellableDebuffs", DefaultIgnoredDispellableDebuffIDs)
 
--- Debuffs which are dispellable but should not change the health bar color
-DefaultIgnoredDispellableDebuffs = {
-    "Frostbolt", "Icicles", -- Mage
-    "Greater Dreamless Sleep", "Dreamless Sleep", -- Generic
-    "Emerald Rot", "Sanctum Mind Decay", "Emerald Instability", -- Emerald Sanctum
-    "Frost Shock", -- Kara10
-    "Arcane Overload", "Doom of Medivh" -- Kara40
-}
-
-PTLocale.AuraArray(DefaultTrackedHealingBuffs)
-PTLocale.AuraArray(DefaultTrackedHealingDebuffs)
-PTLocale.AuraArray(DefaultTrackedBuffs)
-PTLocale.AuraArray(DefaultTrackedDebuffs)
-for _, buffs in pairs(DefaultClassTrackedBuffs) do
-    PTLocale.AuraArray(buffs)
+DefaultTrackedHealingBuffs = PTSpells.ResolveArray(DefaultTrackedHealingBuffIDs)
+DefaultTrackedHealingDebuffs = PTSpells.ResolveArray(DefaultTrackedHealingDebuffIDs)
+DefaultTrackedBuffs = PTSpells.ResolveArray(DefaultTrackedBuffIDs)
+DefaultClassTrackedBuffs = {}
+for class, ids in pairs(DefaultClassTrackedBuffIDs) do
+    PTSpells.RegisterCatalog("ClassBuffs."..class, ids)
+    DefaultClassTrackedBuffs[class] = PTSpells.ResolveArray(ids)
 end
-for _, debuffs in pairs(DefaultClassTrackedDebuffs) do
-    PTLocale.AuraArray(debuffs)
+DefaultTrackedDebuffs = PTSpells.ResolveArray(DefaultTrackedDebuffIDs)
+DefaultClassTrackedDebuffs = {}
+for class, ids in pairs(DefaultClassTrackedDebuffIDs) do
+    PTSpells.RegisterCatalog("ClassDebuffs."..class, ids)
+    DefaultClassTrackedDebuffs[class] = PTSpells.ResolveArray(ids)
 end
-PTLocale.AuraArray(DefaultImportantDebuffs)
-PTLocale.AuraArray(DefaultIgnoredDispellableDebuffs)
+DefaultImportantDebuffs = PTSpells.ResolveArray(DefaultImportantDebuffIDs)
+DefaultIgnoredDispellableDebuffs = PTSpells.ResolveArray(DefaultIgnoredDispellableDebuffIDs)
 
 -- The baked aura sets
 TrackedBuffs = {}
@@ -561,32 +557,42 @@ BakeTrackedAuras()
 
 function AddTrackedBuffs(...)
     for _, buff in ipairs(arg) do
-        table.insert(DefaultTrackedBuffs, PTLocale.TA(buff))
+        local resolved = PTSpells.ResolveNameOrString(buff)
+        if resolved then
+            table.insert(DefaultTrackedBuffs, resolved)
+        end
     end
     BakeTrackedAuras()
 end
 
 function RemoveTrackedBuffs(...)
     for _, buff in ipairs(arg) do
-        buff = PTLocale.TA(buff)
-        util.RemoveElement(DefaultTrackedBuffs, buff)
-        util.RemoveElement(DefaultClassTrackedBuffs[playerClass], buff)
+        local resolved = PTSpells.ResolveNameOrString(buff)
+        if resolved then
+            util.RemoveElement(DefaultTrackedBuffs, resolved)
+            util.RemoveElement(DefaultClassTrackedBuffs[playerClass], resolved)
+        end
     end
     BakeTrackedAuras()
 end
 
 function AddTrackedDebuffs(...)
     for _, debuff in ipairs(arg) do
-        table.insert(DefaultTrackedDebuffs, PTLocale.TA(debuff))
+        local resolved = PTSpells.ResolveNameOrString(debuff)
+        if resolved then
+            table.insert(DefaultTrackedDebuffs, resolved)
+        end
     end
     BakeTrackedAuras()
 end
 
 function RemoveTrackedDebuffs(...)
     for _, debuff in ipairs(arg) do
-        debuff = PTLocale.TA(debuff)
-        util.RemoveElement(DefaultTrackedDebuffs, debuff)
-        util.RemoveElement(DefaultClassTrackedDebuffs[playerClass], debuff)
+        local resolved = PTSpells.ResolveNameOrString(debuff)
+        if resolved then
+            util.RemoveElement(DefaultTrackedDebuffs, resolved)
+            util.RemoveElement(DefaultClassTrackedDebuffs[playerClass], resolved)
+        end
     end
     BakeTrackedAuras()
 end

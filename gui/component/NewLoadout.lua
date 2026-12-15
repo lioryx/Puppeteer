@@ -4,23 +4,29 @@ local T = PTLocale.T
 function PTNewLoadout:New()
     local obj = setmetatable({}, self)
     local frame = CreateFrame("Frame", self:GenerateName())
+    frame:EnableMouse(true)
     obj:SetHandle(frame)
     obj:SetSimpleBackground(PTGuiComponent.BACKGROUND_DIALOG)
 
+    local C = PTGuiTheme.Colors
+
     local title = PTGuiLib.Get("title", frame)
-        :SetSize(192, 36)
-        :SetPoint("CENTER", frame, "TOP")
+        :SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -1)
+        :SetPoint("TOPRIGHT", frame, "TOPRIGHT", -1, -1)
+        :SetHeight(32)
         :SetText("New Bindings Loadout")
     obj:AddComponent("Title", title)
 
-    local margin = 115
-    local yPos = -35
+    local padX = 18
+    local yPos = -58
 
-    local inheritLabel = PTGuiLib.GetText(frame, "Copy From")
-        :SetPoint("RIGHT", frame, "TOPLEFT", margin, yPos)
+    local inheritLabel = PTGuiLib.GetText(frame, "Copy From", 11)
+        :SetJustifyH("LEFT")
+        :SetTextColor(C.TEXT_LABEL[1], C.TEXT_LABEL[2], C.TEXT_LABEL[3])
+        :SetPoint("LEFT", frame, "TOPLEFT", padX, yPos)
     local inheritDropdown = PTGuiLib.Get("dropdown", frame)
-        :SetPoint("LEFT", inheritLabel, "RIGHT", 5, 0)
-        :SetWidth(150)
+        :SetPoint("RIGHT", frame, "TOPRIGHT", -padX, yPos)
+        :SetWidth(185)
         :SetDynamicOptions(function(addOption, level, args)
             addOption("text", "<Blank>",
                 "dropdownText", "<Blank>",
@@ -38,22 +44,28 @@ function PTNewLoadout:New()
         :SetText("<Blank>")
     obj:AddComponent("InheritDropdown", inheritDropdown)
 
-    yPos = yPos - 30
-    
-    local nameLabel = PTGuiLib.GetText(frame, "Loadout Name")
-        :SetPoint("RIGHT", frame, "TOPLEFT", margin, yPos)
+    yPos = yPos - 38
+
+    local nameLabel = PTGuiLib.GetText(frame, "Loadout Name", 11)
+        :SetJustifyH("LEFT")
+        :SetTextColor(C.TEXT_LABEL[1], C.TEXT_LABEL[2], C.TEXT_LABEL[3])
+        :SetPoint("LEFT", frame, "TOPLEFT", padX, yPos)
     local nameEditbox = PTGuiLib.Get("editbox", frame)
-        :SetPoint("LEFT", nameLabel, "RIGHT", 5, 0)
-        :SetSize(150, 20)
+        :SetPoint("RIGHT", frame, "TOPRIGHT", -padX, yPos)
+        :SetSize(185, 24)
         :SetScript("OnEnterPressed", function(self)
             self:ClearFocus()
         end)
     obj:AddComponent("NameEditbox", nameEditbox)
 
+    local footerDivider = PTGuiTheme.CreateDivider(frame, "HORIZONTAL", 1, C.BORDER_SUBTLE)
+    footerDivider:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 12, 48)
+    footerDivider:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -12, 48)
+
     local cancelButton = PTGuiLib.Get("button", frame)
         :SetText("Cancel")
-        :SetPoint("BOTTOM", frame, "BOTTOM", 0, 5)
-        :SetSize(150, 20)
+        :SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 14, 12)
+        :SetSize(145, 26)
         :OnClick(function()
             PTSettingsGui.PopOverlayFrame()
             obj:Dispose()
@@ -62,8 +74,9 @@ function PTNewLoadout:New()
 
     local createLoadoutButton = PTGuiLib.Get("button", frame)
         :SetText("Create Loadout")
-        :SetPoint("BOTTOM", cancelButton, "TOP", 0, 5)
-        :SetSize(150, 20)
+        :SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -14, 12)
+        :SetSize(155, 26)
+        :SetButtonStyle("primary")
         :OnClick(function()
             local inheritFrom = inheritDropdown:GetText()
             local name = nameEditbox:GetText()
@@ -81,13 +94,13 @@ function PTNewLoadout:New()
             obj:Dispose()
         end)
     createLoadoutButton:SetClickSound(PlaySound, "igMainMenuClose")
-    
+
     return obj
 end
 
 function PTNewLoadout:OnAcquire()
     self.super.OnAcquire(self)
-    self:SetSize(300, 150)
+    self:SetSize(360, 185)
     self:GetInheritDropdown():SetText("<Blank>")
     self:GetNameEditbox():SetText("")
 end

@@ -7,6 +7,17 @@ VERSION = GetAddOnMetadata("Puppeteer", "version")
 
 TestUI = false
 
+TestModeGroupConfig = {
+    ["Party"] = { count = 5, assignRoles = true },
+    ["Pets"] = { count = 5, pet = true },
+    ["Raid"] = { count = 40, assignRoles = true },
+    ["Raid Pets"] = { count = 10, pet = true },
+    ["Target"] = { count = 1 },
+    ["Raid Mark"] = { count = 8, raidMarks = true },
+    ["Focus"] = { count = 5 },
+    ["Enemy"] = { count = 10, enemy = true }
+}
+
 Banzai = AceLibrary("Banzai-1.0")
 HealComm = AceLibrary("HealComm-1.0")
 GuidRoster = nil -- Will be nil if SuperWoW isn't present
@@ -21,6 +32,45 @@ local UseItem = util.UseItem
 local GetItemCount = util.GetItemCount
 local T = PTLocale.T
 
+function IsTestMode()
+    return TestUI == true
+end
+
+function SyncTestModeFrames(regenerate)
+    for _, group in pairs(UnitFrameGroups) do
+        group:SyncTestMode(regenerate)
+    end
+end
+
+function SetTestMode(enabled, silent)
+    enabled = enabled and true or false
+    PTOptions.TestUI = enabled
+    TestUI = enabled
+    if enabled then
+        SyncTestModeFrames(true)
+    end
+    CheckGroup()
+    if not enabled and PTUnitProxy then
+        for _, unitType in ipairs(PTUnitProxy.CustomUnitTypes) do
+            PTUnitProxy.UpdateUnitTypeFrames(unitType)
+        end
+    end
+    CheckTarget()
+    if PTSettingsGui and PTSettingsGui.UpdateTestModeUI then
+        PTSettingsGui.UpdateTestModeUI()
+    end
+    if PTMinimapButton and PTMinimapButton.UpdateTestModeState then
+        PTMinimapButton.UpdateTestModeState()
+    end
+    if not silent then
+        Info(T("Test Mode is now ")..(enabled and colorize(PTLocale.TK("Status.On", "on"), 0.6, 1, 0.6) or colorize(PTLocale.TK("Status.Off", "off"), 1, 0.6, 0.6))..".")
+    end
+end
+
+function ToggleTestMode()
+    SetTestMode(not IsTestMode())
+end
+
 PartyUnits = util.PartyUnits
 PetUnits = util.PetUnits
 TargetUnits = util.TargetUnits
@@ -34,6 +84,7 @@ AllCustomUnitsSet = util.CustomUnitsSet
 
 local ptBarsPath = util.GetAssetsPath().."textures\\bars\\"
 BarStyles = {
+    ["Solid"] = "Interface\\Buttons\\WHITE8X8",
     ["Blizzard"] = "Interface\\TargetingFrame\\UI-StatusBar",
     ["Blizzard Smooth"] = ptBarsPath.."Blizzard-Smooth",
     ["Blizzard Raid"] = ptBarsPath.."Blizzard-Raid",
@@ -147,19 +198,19 @@ end
 function UpdateAllIncomingHealing()
     if PTHealPredict then
         for _, ui in ipairs(AllUnitFrames) do
-            if PTOptions.UseHealPredictions then
+            if ui:IsFake() or not PTOptions.UseHealPredictions then
+                ui:SetIncomingHealing(0)
+            else
                 local _, guid = UnitExists(ui:GetUnit())
                 ui:SetIncomingHealing(PTHealPredict.GetIncomingHealing(guid))
-            else
-                ui:SetIncomingHealing(0)
             end
         end
     else
         for _, ui in ipairs(AllUnitFrames) do
-            if PTOptions.UseHealPredictions then
-                ui:UpdateIncomingHealing()
-            else
+            if ui:IsFake() or not PTOptions.UseHealPredictions then
                 ui:SetIncomingHealing(0)
+            else
+                ui:UpdateIncomingHealing()
             end
         end
     end
@@ -194,6 +245,92 @@ function CreateUnitFrameGroup(groupName, environment, units, petGroup, profile, 
     return uiGroup
 end
 
+local function isDeadUnit(unit)
+    return UnitIsDead(unit)
+        or (UnitIsDeadOrGhost and UnitIsDeadOrGhost(unit))
+        or (UnitIsCorpse and UnitIsCorpse(unit))
+        or UnitHealth(unit) <= 0
+end
+
+local function isEnemyUnit(unit)
+    return UnitCanAttack("player", unit)
+        or (UnitIsEnemy and UnitIsEnemy("player", unit))
+end
+
+function ShouldShowInRaidMark(unit)
+    if not unit or not UnitExists(unit) or not GetRaidTargetIndex(unit) then
+        return false
+    end
+    if isEnemyUnit(unit) and isDeadUnit(unit) then
+        return false
+    end
+    return true
+end
+
+local function isGuidInRaidMark(guid)
+    if not guid or not PTUnitProxy then
+        return false
+    end
+    if PTUnitProxy.GetCurrentUnitOfType then
+        return PTUnitProxy.GetCurrentUnitOfType(guid, "raidmark") ~= nil
+    end
+    for _, unit in ipairs(PTUnitProxy.CustomUnitsMap["raidmark"]) do
+        if PTUnitProxy.CustomUnitGUIDMap[unit] == guid then
+            return true
+        end
+    end
+    return false
+end
+
+function SyncRaidMarkUnit(unit)
+    local group = UnitFrameGroups[RaidMarkGroupName]
+    if not group or not unit then
+        return
+    end
+
+    if not util.HasGUIDUnits() then
+        local ui = group.uis[unit]
+        if not ui then
+            return
+        end
+        local shown = ui:IsShown() and not ui:IsFake()
+        if shown ~= ShouldShowInRaidMark(unit) then
+            UpdateRaidMarkUnits()
+        end
+        return
+    end
+
+    local guid = PTClientAPI.GetGUID(unit)
+    if isGuidInRaidMark(guid) ~= ShouldShowInRaidMark(unit) then
+        UpdateRaidMarkUnits()
+    end
+end
+
+function PruneRaidMarkUnits()
+    local group = UnitFrameGroups[RaidMarkGroupName]
+    if not group then
+        return
+    end
+
+    if not util.HasGUIDUnits() then
+        for unit, ui in pairs(group.uis) do
+            if ui:IsShown() and not ui:IsFake() and not ShouldShowInRaidMark(unit) then
+                UpdateRaidMarkUnits()
+                return
+            end
+        end
+        return
+    end
+
+    for _, unit in ipairs(PTUnitProxy.CustomUnitsMap["raidmark"]) do
+        local guid = PTUnitProxy.CustomUnitGUIDMap[unit]
+        if guid and not ShouldShowInRaidMark(guid) then
+            UpdateRaidMarkUnits()
+            return
+        end
+    end
+end
+
 function UpdateRaidMarkUnits()
     local group = UnitFrameGroups[RaidMarkGroupName]
     if not group then
@@ -202,7 +339,7 @@ function UpdateRaidMarkUnits()
 
     if not util.HasGUIDUnits() then
         for unit, ui in pairs(group.uis) do
-            if UnitExists(unit) and GetRaidTargetIndex(unit) then
+            if ShouldShowInRaidMark(unit) then
                 ui:Show()
             else
                 ui:Hide()
@@ -222,13 +359,13 @@ function UpdateRaidMarkUnits()
         end
     end
     for guid, _ in pairs(PTGuidRoster.GuidUnitMap) do
-        if UnitExists(guid) and GetRaidTargetIndex(guid) then
+        if ShouldShowInRaidMark(guid) then
             addMarkedGuid(guid)
         end
     end
     for _, unit in ipairs({"target", "mouseover"}) do
         local exists, guid = UnitExists(unit)
-        if exists and GetRaidTargetIndex(unit) then
+        if exists and ShouldShowInRaidMark(unit) then
             addMarkedGuid(guid)
         end
     end
@@ -285,6 +422,10 @@ local function initUnitFrames()
 end
 
 function OnAddonLoaded()
+    if PTSpells and not PTSpells.IsReady() then
+        PuppeteerSettings.ShowMissingNampowerDialog(PTSpells.GetMissingReason())
+        return
+    end
     PuppeteerSettings.SetDefaults()
     if PTOptions.UseClassicAPI == nil then PTOptions.UseClassicAPI = true end
     PTClientAPI.Configure(PTOptions.UseClassicAPI, true)
@@ -316,10 +457,8 @@ function OnAddonLoaded()
     InitOverrideBindingsMapping()
     InitBindingDisplayCache()
 
-    if util.HasModVersion("Nampower", util.Nampower_v3_0) then
-        SetCVar("NP_EnableAuraCastEvents", 1)
-        SetCVar("NP_EnableSpellHealEvents", 1)
-    end
+    SetCVar("NP_EnableAuraCastEvents", 1)
+    SetCVar("NP_EnableSpellHealEvents", 1)
 
     if util.HasGUIDUnits() then
         -- In case other addons override unit functions, we want to make sure we're using their functions
@@ -416,7 +555,12 @@ function OnAddonLoaded()
             end
         end
     end
+    TestUI = PTOptions.TestUI and true or false
+
     PTSettingsGui.Init()
+    if PTMinimapButton then
+        PTMinimapButton.Init()
+    end
     if PTHealPredict then
         PTHealPredict.OnLoad()
 
@@ -466,10 +610,8 @@ function OnAddonLoaded()
         SetEnemyTrackingEnabled(PuppeteerSettings.IsExperimentEnabled("Enemy"))
     end
 
-    TestUI = PTOptions.TestUI
-
     if TestUI then
-        DEFAULT_CHAT_FRAME:AddMessage(colorize("[Puppeteer] "..T("UI Testing is enabled. Use /pt testui to disable."), 1, 0.6, 0.6))
+        DEFAULT_CHAT_FRAME:AddMessage(colorize("[Puppeteer] "..T("Test Mode is enabled. Use /pt test to disable."), 1, 0.6, 0.6))
     end
 
     initUnitFrames()
@@ -836,6 +978,9 @@ function CheckGroup()
         end
     end
     UpdateRaidMarkUnits()
+    if IsTestMode() then
+        SyncTestModeFrames(false)
+    end
     for _, group in pairs(UnitFrameGroups) do
         group:EvaluateShown()
     end
@@ -862,11 +1007,15 @@ function CheckTarget()
     local exists, guid = UnitExists("target")
     if exists then
         local friendly = not UnitCanAttack("player", "target")
-        if (friendly and PTOptions.ShowTargets.Friendly) or (not friendly and PTOptions.ShowTargets.Hostile) then
+        if IsTestMode() or (friendly and PTOptions.ShowTargets.Friendly) or (not friendly and PTOptions.ShowTargets.Hostile) then
             for ui in UnitFrames("target") do
                 ui.lastHealthPercent = (ui:GetCurrentHealth() / ui:GetMaxHealth()) * 100
-                ui:UpdateRange()
-                ui:UpdateSight()
+                if ui.renderedAsFake then
+                    ui:UpdateAll()
+                else
+                    ui:UpdateRange()
+                    ui:UpdateSight()
+                end
                 ui:UpdateRole()
                 ui:UpdateIncomingHealing()
             end
@@ -879,7 +1028,9 @@ function CheckTarget()
             ui:UpdateIncomingHealing()
         end
     end
-    UnitFrameGroups["Target"]:EvaluateShown()
+    if UnitFrameGroups["Target"] then
+        UnitFrameGroups["Target"]:EvaluateShown()
+    end
 end
 
 function IsRelevantUnit(unit)

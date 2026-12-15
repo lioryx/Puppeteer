@@ -15,6 +15,23 @@ function PTSpellLine:New()
     local frame = CreateFrame("Frame", self:GenerateName())
     obj:SetHandle(frame)
 
+    local C = PTGuiTheme.Colors
+
+    local hoverBg = frame:CreateTexture(nil, "BACKGROUND")
+    hoverBg:SetTexture(PTGuiTheme.WHITE8X8)
+    hoverBg:SetAllPoints()
+    hoverBg:SetVertexColor(1, 1, 1, 0.04)
+    hoverBg:Hide()
+    obj.HoverBg = hoverBg
+
+    frame:EnableMouse(true)
+    frame:SetScript("OnEnter", function()
+        hoverBg:Show()
+    end)
+    frame:SetScript("OnLeave", function()
+        hoverBg:Hide()
+    end)
+
     local initFunc = function(self, gui)
         self.checked = self.text == gui:GetText()
     end
@@ -33,9 +50,8 @@ function PTSpellLine:New()
         }
     end
     local typeDropdown = PTGuiLib.Get("dropdown", frame)
-        :SetShowShadow(false)
-        :SetPoint("LEFT", frame, "LEFT", 70, 0)
-        :SetWidth(70)
+        :SetPoint("LEFT", frame, "LEFT", 95, 0)
+        :SetWidth(90)
         :SetText("Spell")
         :SetOptions({
             createTypeEntry("SPELL", "Spell", "Bind a spell from your spellbook"),
@@ -47,34 +63,33 @@ function PTSpellLine:New()
         })
 
     local buttonText = PTGuiLib.Get("text", frame)
-        :SetPoint("RIGHT", typeDropdown, "LEFT", -5, 0)
+        :SetPoint("LEFT", frame, "LEFT", 3, 0)
         :SetText("Left")
-        :SetWidth(65)
-        :SetHeight(30)
-        :SetJustifyH("RIGHT")
-        :SetNonSpaceWrap(true)
-
+        :SetSize(86, 24)
+        :SetFontSize(11)
+        :SetJustifyH("LEFT")
+        :SetJustifyV("MIDDLE")
+        :SetNonSpaceWrap(false)
+        :SetTextColor(C.TEXT_LABEL[1], C.TEXT_LABEL[2], C.TEXT_LABEL[3])
     buttonText:Hide()
-    
-    local down = PTGuiLib.Get("button", frame)
-        :SetPoint("RIGHT", typeDropdown, "LEFT", -3, 0)
+
+    local delete = PTGuiLib.Get("button", frame)
+        :SetPoint("LEFT", frame, "LEFT", 3, 0)
         :SetSize(20, 20)
-        :ApplyTooltip("Move this binding down", "Hold shift to move to bottom")
+        :ApplyTooltip("Delete this binding")
         :OnClick(function()
             if obj.ControlHandler then
-                obj.ControlHandler:OnLineDown(obj)
+                obj.ControlHandler:OnLineDelete(obj)
             end
         end)
-    down.NormalTexture:SetTexture("Interface\\Buttons\\UI-SpellbookIcon-NextPage-Up")
-    RotateTexture(down.NormalTexture, 90, 0.75)
-    down.PushedTexture:SetTexture("Interface\\Buttons\\UI-SpellbookIcon-NextPage-Down")
-    RotateTexture(down.PushedTexture, 90, 0.75)
-    down.HighlightTexture:SetTexture("Interface\\Buttons\\UI-Common-MouseHilight")
-    down.HighlightTexture:SetTexCoord(0, 1, 0, 1)
-    down:SetUseDefaultTextures(true)
+    delete.NormalTexture:SetTexture("Interface\\Buttons\\UI-Panel-MinimizeButton-Up")
+    RotateTexture(delete.NormalTexture, 180, 0.7)
+    delete.PushedTexture:SetTexture("Interface\\Buttons\\UI-Panel-MinimizeButton-Down")
+    RotateTexture(delete.PushedTexture, 180, 0.7)
+    delete:SetUseDefaultTextures(true)
 
     local up = PTGuiLib.Get("button", frame)
-        :SetPoint("RIGHT", down, "LEFT", -1, 0)
+        :SetPoint("LEFT", delete, "RIGHT", 6, 0)
         :SetSize(20, 20)
         :ApplyTooltip("Move this binding up", "Hold shift to move to top")
         :OnClick(function()
@@ -90,24 +105,26 @@ function PTSpellLine:New()
     up.HighlightTexture:SetTexCoord(0, 1, 0, 1)
     up:SetUseDefaultTextures(true)
 
-    local delete = PTGuiLib.Get("button", frame)
-        :SetPoint("RIGHT", up, "LEFT", -6, 0)
+    local down = PTGuiLib.Get("button", frame)
+        :SetPoint("LEFT", up, "RIGHT", 3, 0)
         :SetSize(20, 20)
-        :ApplyTooltip("Delete this binding")
+        :ApplyTooltip("Move this binding down", "Hold shift to move to bottom")
         :OnClick(function()
             if obj.ControlHandler then
-                obj.ControlHandler:OnLineDelete(obj)
+                obj.ControlHandler:OnLineDown(obj)
             end
         end)
-    delete.NormalTexture:SetTexture("Interface\\Buttons\\UI-Panel-MinimizeButton-Up")
-    RotateTexture(delete.NormalTexture, 180, 0.7)
-    delete.PushedTexture:SetTexture("Interface\\Buttons\\UI-Panel-MinimizeButton-Down")
-    RotateTexture(delete.PushedTexture, 180, 0.7)
-    delete:SetUseDefaultTextures(true)
+    down.NormalTexture:SetTexture("Interface\\Buttons\\UI-SpellbookIcon-NextPage-Up")
+    RotateTexture(down.NormalTexture, 90, 0.75)
+    down.PushedTexture:SetTexture("Interface\\Buttons\\UI-SpellbookIcon-NextPage-Down")
+    RotateTexture(down.PushedTexture, 90, 0.75)
+    down.HighlightTexture:SetTexture("Interface\\Buttons\\UI-Common-MouseHilight")
+    down.HighlightTexture:SetTexCoord(0, 1, 0, 1)
+    down:SetUseDefaultTextures(true)
 
     local options = PTGuiLib.Get("button", frame)
-        :SetPoint("RIGHT", frame, "RIGHT")
-        :SetSize(20, 20)
+        :SetPoint("RIGHT", frame, "RIGHT", -2, 0)
+        :SetSize(22, 22)
         :ApplyTooltip("More options for this binding")
         :OnClick(function()
             local TabFrame = PTSettingsGui.TabFrame
@@ -132,22 +149,16 @@ function PTSpellLine:New()
 
     -- Depending on the selected type, one of these three components is displayed
     local editbox = PTGuiLib.Get("editbox", frame)
-        :SetJustifyH("CENTER")
+        :SetJustifyH("LEFT")
         :SetScript("OnEnterPressed", function(self)
             self:ClearFocus()
         end)
     local dropdown = PTGuiLib.Get("dropdown", frame)
-        :SetShowShadow(false)
-    local t = getglobal(dropdown:GetName().."Text")
-    t:ClearAllPoints()
-    t:SetPoint("CENTER", dropdown:GetHandle(), "CENTER")
-    t:SetJustifyH("CENTER")
-    t:SetFont("Fonts\\FRIZQT__.TTF", 12, "OUTLINE")
     local button = PTGuiLib.Get("button", frame)
     for _, f in ipairs({editbox, dropdown, button}) do
-        f:SetPoint("LEFT", typeDropdown, "RIGHT", 5, 0)
-        f:SetPoint("RIGHT", options, "LEFT", -5, 0)
-        f:SetHeight(20)
+        f:SetPoint("LEFT", typeDropdown, "RIGHT", 6, 0)
+        f:SetPoint("RIGHT", options, "LEFT", -6, 0)
+        f:SetHeight(24)
         f:Hide()
     end
 
@@ -172,6 +183,9 @@ end
 function PTSpellLine:OnDispose()
     self.super.OnDispose(self)
 
+    if self.HoverBg then
+        self.HoverBg:Hide()
+    end
     self.ControlHandler = nil
 end
 
@@ -281,7 +295,9 @@ function PTSpellLine:ApplySearchableEditbox(bindType, searchFunc, searchAtLength
         self.hasFocus = true
     end)
     self:GetContentEditbox():SetScript("OnEditFocusLost", function(self)
-        bindHelper:SetToggleState(false)
+        if not bindHelper:IsMouseOverPopup() then
+            bindHelper:SetToggleState(false)
+        end
         self:HighlightText(0, 0)
         self.hasFocus = nil
     end)
@@ -303,7 +319,9 @@ function PTSpellLine:Update()
         self:SetEnabledContent("editbox")
         self:GetTypeDropdown():SetText("Spell")
         self:GetContentEditbox():SetText(binding.Data or "")
-        self:GetContentEditbox():ApplyTooltip("Enter the name of a spell", "To downrank, suffix '("..RANK.." #)'", "For example, 'Heal("..RANK.." 2)'")
+        self:GetContentEditbox():ApplyTooltip("Enter the name of a spell",
+            string.format(T("To downrank, suffix '(%s #)'"), RANK),
+            string.format(T("For example, '%s(%s 2)'"), PTSpells.GetName(PTSpells.IDs.HEAL) or "Heal", RANK))
         self:ApplySearchableEditbox("SPELL", SearchSpells, 2)
     elseif binding.Type == "ACTION" then
         self:SetEnabledContent("dropdown")
@@ -330,7 +348,7 @@ function PTSpellLine:Update()
         self:SetEnabledContent("editbox")
         self:GetTypeDropdown():SetText("Macro")
         self:GetContentEditbox():SetText(binding.Data or "")
-        self:GetContentEditbox():ApplyTooltip("Enter the name of one of your macros", 
+        self:GetContentEditbox():ApplyTooltip("Enter the name of one of your macros",
             "Note that macro binds won't target unless you enable", "\"Target While Casting\" in this binding's settings or globally")
         self:ApplySearchableEditbox("MACRO", SearchMacros, 1)
     elseif binding.Type == "ITEM" then

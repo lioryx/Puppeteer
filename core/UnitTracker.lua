@@ -67,6 +67,7 @@ function RunTrackingScan()
             end
         end
         compost:Reclaim(prevSightTrackedUnits)
+        PruneRaidMarkUnits()
         --EndTiming("TrackingEval")
     end
 

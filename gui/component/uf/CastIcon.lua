@@ -10,6 +10,7 @@ function PTCastIcon:New()
     obj:SetHandle(frame)
     local icon = frame:CreateTexture(nil, "BACKGROUND")
     icon:SetAllPoints(frame)
+    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     local border = CreateFrame("Frame", nil, frame)
     border:SetBackdrop({edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1})
     border:SetPoint("TOPLEFT", icon, "TOPLEFT", -0.5, 0.5)
@@ -23,7 +24,7 @@ function PTCastIcon:New()
     progressEdge:SetHeight(1)
     local castOrder = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     castOrder:SetTextColor(1, 1, 1)
-    castOrder:SetFont("Fonts\\FRIZQT__.TTF", 11, "OUTLINE")
+    castOrder:SetFont(PTGuiTheme and PTGuiTheme.GetFont() or "Fonts\\FRIZQT__.TTF", 11, "OUTLINE")
     castOrder:SetShadowOffset(0, 0)
     castOrder:ClearAllPoints()
     castOrder:SetPoint("CENTER", frame)
@@ -73,14 +74,18 @@ function PTCastIcon:GetOvertime()
     return GetTime() - self.endTime
 end
 
-local importantCasts = {
-    "Soulstone Resurrection",
-    "Proclaim Champion",
-    "Revive Champion",
-    "Shackle Undead", "Mind Control", "Fear", "Polymorph", "Polymorph: Turtle", "Polymorph: Cow", "Polymorph: Rodent"
-}
-importantCasts = PTUtil.ToSet(importantCasts)
-PTLocale.AuraKeys(importantCasts)
+local importantCasts = PTSpells.ResolveSet({
+    PTSpells.IDs.SOULSTONE_RESURRECTION,
+    PTSpells.IDs.PROCLAIM_CHAMPION,
+    PTSpells.IDs.REVIVE_CHAMPION,
+    PTSpells.IDs.SHACKLE_UNDEAD,
+    PTSpells.IDs.MIND_CONTROL,
+    PTSpells.IDs.FEAR,
+    PTSpells.IDs.POLYMORPH,
+    28271,
+    28270,
+    57561
+})
 
 local T = PTLocale.Translate
 function PTCastIcon:Start(spellName, spellTexture, time, unit, healAmount, unitFrame)
