@@ -171,6 +171,15 @@ function PTGuiCheckbox:IsEnabled()
     return self.Enabled and 1 or nil
 end
 
+function PTGuiCheckbox:SetEnabled(enabled)
+    if enabled then
+        self:Enable()
+    else
+        self:Disable()
+    end
+    return self
+end
+
 function PTGuiCheckbox:SetScript(scriptName, script, noSelf)
     if scriptName == "OnClick" then
         self.ClickHandler = script

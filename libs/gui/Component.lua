@@ -437,6 +437,9 @@ end
 
 function PTGuiComponent:ApplyTooltipTo(component, texts)
     local primary = component:GetPrimary():GetHandle()
+    if primary and not (primary.EnableMouse and primary.HasScript) then
+        primary = nil
+    end
     local frame = component:GetHandle()
     attachTooltipToFrame(frame, primary, texts)
 end
@@ -454,6 +457,9 @@ end
 
 function PTGuiComponent:ApplyTooltipToAll(texts)
     local primary = self:GetPrimary():GetHandle()
+    if primary and not (primary.EnableMouse and primary.HasScript) then
+        primary = nil
+    end
     local flattened = flattenTexts(texts, {})
     if table.getn(flattened) == 0 then
         flattened = nil

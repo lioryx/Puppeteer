@@ -9,6 +9,63 @@ local compost = AceLibrary("Compost-2.0")
 local T = PTLocale.T
 local TK = PTLocale.TK
 
+local defaultTheme = {
+    ClassBarColors = {
+        ["WARRIOR"] = {0.76, 0.58, 0.41},
+        ["PALADIN"] = {0.92, 0.52, 0.70},
+        ["HUNTER"]  = {0.58, 0.78, 0.42},
+        ["ROGUE"]   = {0.91, 0.82, 0.34},
+        ["PRIEST"]  = {0.76, 0.81, 0.88},
+        ["SHAMAN"]  = {0.18, 0.54, 0.92},
+        ["MAGE"]    = {0.34, 0.76, 0.92},
+        ["WARLOCK"] = {0.57, 0.48, 0.84},
+        ["DRUID"]   = {0.95, 0.50, 0.16}
+    },
+    PetBarColor = {0.26, 0.72, 0.48},
+    HostileBarColor = {0.78, 0.25, 0.27},
+    GreenBarColor = {0.24, 0.72, 0.44},
+    GreenToRedColors = {
+        {0.82, 0.22, 0.24},
+        {0.88, 0.46, 0.20},
+        {0.88, 0.76, 0.26},
+        {0.48, 0.78, 0.36},
+        {0.24, 0.72, 0.44}
+    },
+    IncomingHealColor = {0.30, 0.92, 0.52},
+    Backdrop = {
+        CellBorder   = {0.025, 0.03, 0.04, 0.96},
+        HealthBgBase = {0.08, 0.09, 0.115, 0.94},
+        HealthBgLow  = {0.32, 0.085, 0.10, 0.94},
+        HealthBgDead = {0.075, 0.08, 0.095, 0.92},
+        PowerBg      = {0.05, 0.055, 0.07, 0.95},
+        PowerDivider = {0.02, 0.025, 0.035, 0.95},
+        TopSheen     = {1.0, 1.0, 1.0, 0.09},
+        HoverOverlay = {1.0, 1.0, 1.0, 0.12}
+    },
+    Text = {
+        NameWhite               = {0.96, 0.97, 0.99},
+        NameEnemy               = {0.99, 0.93, 0.93},
+        NameMuted               = {0.66, 0.70, 0.76},
+        HealthNormal            = {0.92, 0.94, 0.98},
+        HealthMissing           = {1.0, 0.70, 0.70},
+        StatusDead              = {0.95, 0.38, 0.40},
+        StatusOffline           = {0.58, 0.63, 0.71},
+        StatusGhost             = {0.62, 0.80, 0.96},
+        StatusSpirit            = {0.72, 0.88, 1.0},
+        StatusResurrecting      = {0.38, 0.94, 0.56},
+        StatusResurrectingMulti = {0.76, 0.98, 0.80}
+    },
+    Outline = {
+        Target      = {0.96, 0.98, 1.0, 0.96},
+        Aggro       = {0.98, 0.24, 0.24, 1.0},
+        AggroTarget = {1.0, 0.60, 0.30, 1.0}
+    }
+}
+
+local function getTheme()
+    return (_G.PTGuiTheme and _G.PTGuiTheme.UnitFrame) or defaultTheme
+end
+
 PTUnitFrame.owningGroup = nil
 
 PTUnitFrame.unit = nil
@@ -343,23 +400,28 @@ end
 function PTUnitFrame:UpdateOutline()
     local aggro = self:HasAggro()
     local targeted = self.targeted
+    local outline = getTheme().Outline
 
-    local r, g, b
+    local c
     if aggro and targeted then
-        r, g, b  = 1, 0.6, 0.5
+        c = outline.AggroTarget
     elseif aggro then
-        r, g, b = 1, 0, 0
+        c = outline.Aggro
     elseif targeted then
-        r, g, b = 1, 1, 0.85
+        c = outline.Target
     end
 
-    self:SetOutlineColor(r, g, b)
+    if c then
+        self:SetOutlineColor(c[1], c[2], c[3], c[4])
+    else
+        self:SetOutlineColor(nil)
+    end
 end
 
-function PTUnitFrame:SetOutlineColor(r, g, b)
+function PTUnitFrame:SetOutlineColor(r, g, b, a)
     if r then
         self.targetOutline:Show()
-        self.targetOutline:SetBackdropBorderColor(r, g, b, 0.75)
+        self.targetOutline:SetBackdropBorderColor(r, g, b, a or 0.96)
     else
         self.targetOutline:Hide()
     end
@@ -370,11 +432,13 @@ function PTUnitFrame:UpdateRaidMark()
     local fake = self:IsFake()
     if not unit and not fake then
         self.raidMarkIcon.frame:Hide()
+        self:AdjustNamePosition()
         return
     end
 
     if not fake and unit == "target" and not UnitExists("target") then
         self.raidMarkIcon.frame:Hide()
+        self:AdjustNamePosition()
         return
     end
 
@@ -386,10 +450,12 @@ function PTUnitFrame:UpdateRaidMark()
     end
     if not markIndex then
         self.raidMarkIcon.frame:Hide()
+        self:AdjustNamePosition()
         return
     end
     SetRaidTargetIconTexture(self.raidMarkIcon.icon, markIndex)
     self.raidMarkIcon.frame:Show()
+    self:AdjustNamePosition()
 end
 
 function PTUnitFrame:UpdatePVP()
@@ -505,11 +571,14 @@ end
 
 -- Used for custom colors in profiles.
 -- Valid Colors:
+-- "White" - Uses crisp off-white theme color
 -- "Class" - Uses the unit's class color
 -- "Default" - Does not color the text
 -- Array RGB - Colors the text as the RGB values
 function PTUnitFrame:ColorizeText(inputText, color)
-    if color == "Class" then
+    if color == "White" then
+        return colorize(inputText, getTheme().Text.NameWhite)
+    elseif color == "Class" then
         local r, g, b = util.GetClassColor(self:GetClass())
         return colorize(inputText, r, g, b)
     elseif type(color) == "table" then
@@ -519,10 +588,12 @@ function PTUnitFrame:ColorizeText(inputText, color)
 end
 
 function PTUnitFrame:UpdateHealth()
+    local theme = getTheme()
+    local textTheme = theme.Text
     local fake = self:IsFake()
     if not UnitExists(self.unit) and not fake then
         if self.isCustomUnit or self.unit == "target" then
-            self.healthText:SetText(colorize(self.unit ~= "target" and TK("UnitStatus.Too Far", "Too Far") or "", 0.7, 0.7, 0.7))
+            self.healthText:SetText(colorize(self.unit ~= "target" and TK("UnitStatus.Too Far", "Too Far") or "", textTheme.StatusOffline))
             self.missingHealthText:SetText("")
             self:SetHealthBarValue(0)
             self.powerBar:SetValue(0)
@@ -547,9 +618,12 @@ function PTUnitFrame:UpdateHealth()
     self:UpdateOpacity() -- May be changed further down
 
     if not UnitIsConnected(unit) and (not fake or not fakeOnline) then
-        self.nameText:SetText(self:ColorizeText(unitName, profile.NameText.Color))
-        self.healthText:SetText(colorize(TK("UnitStatus.Offline", "Offline"), 0.7, 0.7, 0.7))
+        self.nameText:SetText(colorize(unitName, textTheme.NameMuted))
+        self.healthText:SetText(colorize(TK("UnitStatus.Offline", "Offline"), textTheme.StatusOffline))
         self.missingHealthText:SetText("")
+        if self.roleIcon then
+            self.roleIcon.icon:SetAlpha(0.42)
+        end
         self:SetHealthBarValue(0)
         self.powerBar:SetValue(0)
         self:UpdateOpacity()
@@ -573,7 +647,7 @@ function PTUnitFrame:UpdateHealth()
         end
     else -- Unit is not a player
         if enemy then
-            nameText = colorize(unitName, 1, 0.3, 0.3)
+            nameText = colorize(unitName, textTheme.NameEnemy)
         else -- Unit is not an enemy
             local r, g, b
             if profile.ShowDebuffColorsOn == "Name" then
@@ -582,7 +656,7 @@ function PTUnitFrame:UpdateHealth()
             if r then
                 nameText = colorize(unitName, r, g, b)
             else
-                nameText = unitName
+                nameText = colorize(unitName, textTheme.NameWhite)
             end
         end
     end
@@ -597,18 +671,26 @@ function PTUnitFrame:UpdateHealth()
         local text
         if cache:IsBeingResurrected() then
             if cache:GetResurrectionCasts() > 1 then
-                text = colorize(TK("UnitStatus.DEAD", "DEAD"), 0.8, 1, 0.8)
+                text = colorize(TK("UnitStatus.DEAD", "DEAD"), textTheme.StatusResurrectingMulti)
             else
-                text = colorize(TK("UnitStatus.DEAD", "DEAD"), 0.3, 1, 0.3)
+                text = colorize(TK("UnitStatus.DEAD", "DEAD"), textTheme.StatusResurrecting)
             end
         else
-            text = colorize(TK("UnitStatus.DEAD", "DEAD"), 1, 0.3, 0.3)
+            text = colorize(TK("UnitStatus.DEAD", "DEAD"), textTheme.StatusDead)
         end
 
         -- Check for Feign Death so the healer doesn't get alarmed
         local feign = self:GetCache():HasBuffIDOrName(PTSpells.IDs.FEIGN_DEATH, PTSpells.GetName(PTSpells.IDs.FEIGN_DEATH))
         if feign then
             text = TK("UnitStatus.Feign", "Feign")
+            if self.roleIcon then
+                self.roleIcon.icon:SetAlpha(profile.RoleIcon:GetAlpha())
+            end
+        else
+            self.nameText:SetText(colorize(unitName, textTheme.NameMuted))
+            if self.roleIcon then
+                self.roleIcon.icon:SetAlpha(0.42)
+            end
         end
 
         healthText:SetText(text)
@@ -622,11 +704,18 @@ function PTUnitFrame:UpdateHealth()
             self.lastHealthPercent = 0
         end
     elseif not fake and UnitIsGhost(unit) then
-        healthText:SetText(colorize(TK("UnitStatus.Ghost", "Ghost"), 1, 0.3, 0.3))
+        self.nameText:SetText(colorize(unitName, textTheme.NameMuted))
+        if self.roleIcon then
+            self.roleIcon.icon:SetAlpha(0.42)
+        end
+        healthText:SetText(colorize(TK("UnitStatus.Ghost", "Ghost"), textTheme.StatusGhost))
         missingHealthText:SetText("")
         self:SetHealthBarValue(0)
         self.powerBar:SetValue(0)
     else -- Unit Not Dead
+        if self.roleIcon then
+            self.roleIcon.icon:SetAlpha(profile.RoleIcon:GetAlpha())
+        end
         local text = ""
         local missingText = ""
         if profile.HealthDisplay == "Health/Max Health" then
@@ -678,7 +767,7 @@ function PTUnitFrame:UpdateHealth()
         self.lastHealthPercent = healthPercent
 
         if self:GetCache():HasBuffIDOrName(PTSpells.IDs.SPIRIT_OF_REDEMPTION, PTSpells.GetName(PTSpells.IDs.SPIRIT_OF_REDEMPTION)) then
-            healthText:SetText(colorize(TK("UnitStatus.Spirit", "Spirit"), 1, 0.3, 0.3))
+            healthText:SetText(colorize(TK("UnitStatus.Spirit", "Spirit"), textTheme.StatusSpirit))
         end
     end
 
@@ -686,8 +775,53 @@ function PTUnitFrame:UpdateHealth()
     self:AdjustHealthPosition()
 end
 
-local greenToRedColors = {{1, 0, 0}, {1, 0.3, 0}, {1, 1, 0}, {0.6, 0.92, 0}, {0, 0.8, 0}}
+function PTUnitFrame:ResolveHealthBarColor(value)
+    local theme = getTheme()
+    local profile = self:GetProfile()
+    local enemy = self:IsEnemy()
+    local hbc = enemy and profile.EnemyHealthBarColor or profile.HealthBarColor
+    if hbc == "Class" then
+        if enemy then
+            local c = theme.HostileBarColor
+            return c[1], c[2], c[3]
+        elseif not self:IsPlayer() then
+            local c = theme.PetBarColor
+            return c[1], c[2], c[3]
+        else
+            local class = self:GetClass()
+            local c = class and theme.ClassBarColors[class]
+            if c then
+                return c[1], c[2], c[3]
+            end
+            return util.GetClassColor(class)
+        end
+    elseif hbc == "Hostile" then
+        local c = theme.HostileBarColor
+        return c[1], c[2], c[3]
+    elseif hbc == "Green" then
+        local c = theme.GreenBarColor
+        return c[1], c[2], c[3]
+    elseif hbc == "Green To Red" then
+        return util.InterpolateColorsNoTable(theme.GreenToRedColors, value)
+    end
+    local c = theme.GreenBarColor
+    return c[1], c[2], c[3]
+end
+
+function PTUnitFrame:ResolveHealthBackdropColor(value, r, g, b, feign)
+    local bd = getTheme().Backdrop
+    if value == 0 and not feign then
+        local c = bd.HealthBgDead
+        return c[1], c[2], c[3], c[4]
+    elseif value < 0.3 and not self:IsEnemy() and not feign then
+        local c = bd.HealthBgLow
+        return c[1], c[2], c[3], c[4]
+    end
+    return 0.055 + (r or 0) * 0.14, 0.06 + (g or 0) * 0.14, 0.075 + (b or 0) * 0.14, 0.94
+end
+
 function PTUnitFrame:SetHealthBarValue(value)
+    local theme = getTheme()
     local unit = self.unit
     local healthBar = self.healthBar
     local incomingHealthBar = self.incomingHealthBar
@@ -713,11 +847,7 @@ function PTUnitFrame:SetHealthBarValue(value)
                 incomingHealText:SetText("+"..math.ceil(self:GetCurrentHealth() + incomingHealing - self:GetMaxHealth()))
                 local rgb = incomingDirectHealing > 0 and profile.IncomingHealText.Color or 
                     profile.IncomingHealText.IndirectColor
-                if incomingDirectHealing > 0 then
-                    incomingHealText:SetTextColor(rgb[1], rgb[2], rgb[3])
-                else
-                    incomingHealText:SetTextColor(rgb[1], rgb[2], rgb[3])
-                end
+                incomingHealText:SetTextColor(rgb[1], rgb[2], rgb[3])
             else
                 incomingHealText:SetText("")
             end
@@ -725,11 +855,7 @@ function PTUnitFrame:SetHealthBarValue(value)
             incomingHealText:SetText("+"..math.ceil(incomingHealing))
             local rgb = incomingDirectHealing > 0 and profile.IncomingHealText.Color or 
                     profile.IncomingHealText.IndirectColor
-            if incomingDirectHealing > 0 then
-                incomingHealText:SetTextColor(rgb[1], rgb[2], rgb[3])
-            else
-                incomingHealText:SetTextColor(rgb[1], rgb[2], rgb[3])
-            end
+            incomingHealText:SetTextColor(rgb[1], rgb[2], rgb[3])
         else
             incomingHealText:SetText("")
         end
@@ -738,8 +864,8 @@ function PTUnitFrame:SetHealthBarValue(value)
         incomingDirectHealthBar:SetValue(0)
         incomingHealText:SetText("")
     end
-    incomingHealthBar:SetAlpha(0.35)
-    incomingDirectHealthBar:SetAlpha(0.4)
+    incomingHealthBar:SetAlpha(0.36)
+    incomingDirectHealthBar:SetAlpha(0.42)
 
     local r, g, b
     
@@ -752,15 +878,7 @@ function PTUnitFrame:SetHealthBarValue(value)
     end
     
     if r == nil then -- If there's no debuff color, proceed to normal colors
-        local hbc = enemy and profile.EnemyHealthBarColor or profile.HealthBarColor
-        if hbc == "Class" then
-            local class = self:GetClass()
-            r, g, b = util.GetClassColor(class)
-        elseif hbc == "Green" then
-            r, g, b = 0, 0.8, 0
-        elseif hbc == "Green To Red" then
-            r, g, b = util.InterpolateColorsNoTable(greenToRedColors, value)
-        end
+        r, g, b = self:ResolveHealthBarColor(value)
 
         if healthIncMaxRatio > 1 then
             local brightenFactor = math.min(((healthIncMaxRatio - 1) / 4) + 1, 1.25)
@@ -770,18 +888,14 @@ function PTUnitFrame:SetHealthBarValue(value)
         end
     end
     healthBar:SetStatusBarColor(r, g, b)
-    incomingHealthBar:SetStatusBarColor(0, 0.8, 0)
-    incomingDirectHealthBar:SetStatusBarColor(0, 0.8, 0)
+    local incColor = theme.IncomingHealColor
+    incomingHealthBar:SetStatusBarColor(incColor[1], incColor[2], incColor[3])
+    incomingDirectHealthBar:SetStatusBarColor(incColor[1], incColor[2], incColor[3])
 
     local feign = self:GetCache():HasBuffIDOrName(PTSpells.IDs.FEIGN_DEATH, PTSpells.GetName(PTSpells.IDs.FEIGN_DEATH))
     local bg = healthBar.background
-    if value == 0 and not feign then
-        bg:SetTexture(0.14, 0.14, 0.14, 0.9)
-    elseif value < 0.3 and not enemy and not feign then
-        bg:SetTexture(0.45, 0.10, 0.10, 0.65)
-    else
-        bg:SetTexture(0.07, 0.07, 0.07, 0.85)
-    end
+    local br, bgc, bb, ba = self:ResolveHealthBackdropColor(value, r, g, b, feign)
+    bg:SetTexture(br, bgc, bb, ba)
 end
 
 -- Returns the r, g, b of the current dispellable debuff color, or nil if none
@@ -1305,11 +1419,11 @@ function PTUnitFrame:ApplyAuraTooltip(auraFrame)
 end
 
 local debuffTypeBorderColors = {
-    ["Magic"] = {0.2, 0.6, 1.0},
-    ["Curse"] = {0.6, 0.0, 1.0},
-    ["Disease"] = {0.6, 0.4, 0},
-    ["Poison"] = {0.0, 0.6, 0},
-    ["Other"] = {1, 0, 0}
+    ["Magic"] = {0.24, 0.58, 0.96},
+    ["Curse"] = {0.64, 0.34, 0.92},
+    ["Disease"] = {0.74, 0.54, 0.24},
+    ["Poison"] = {0.26, 0.76, 0.34},
+    ["Other"] = {0.92, 0.26, 0.28}
 }
 local selfBorderedBuffs = PTSpells and PTSpells.ResolveSet({
     PTSpells.IDs.RENEW,
@@ -1493,10 +1607,22 @@ function PTUnitFrame:Initialize()
 
     -- Health Bar Element
 
+    local theme = getTheme()
+    local bd = theme.Backdrop
+    local textTheme = theme.Text
+
     local healthBar = CreateFrame("StatusBar", "$parentHealthBar", container)
     self.healthBar = healthBar
     healthBar:SetStatusBarTexture(PT.BarStyles[profile.HealthBarStyle] or PT.BarStyles["Solid"])
     healthBar:SetMinMaxValues(0, 1)
+
+    local topSheen = healthBar:CreateTexture(nil, "OVERLAY")
+    topSheen:SetTexture("Interface\\Buttons\\WHITE8X8")
+    topSheen:SetVertexColor(bd.TopSheen[1], bd.TopSheen[2], bd.TopSheen[3], bd.TopSheen[4])
+    topSheen:SetHeight(1)
+    topSheen:SetPoint("TOPLEFT", healthBar, "TOPLEFT", 0, 0)
+    topSheen:SetPoint("TOPRIGHT", healthBar, "TOPRIGHT", 0, 0)
+    self.topSheen = topSheen
 
     local incomingHealthBar = CreateFrame("StatusBar", "$parentIncomingHealthBar", container)
     self.incomingHealthBar = incomingHealthBar
@@ -1519,7 +1645,7 @@ function PTUnitFrame:Initialize()
     local bg = container:CreateTexture(nil, "BACKGROUND")
     healthBar.background = bg
     bg:SetAllPoints(healthBar)
-    bg:SetTexture(0.07, 0.07, 0.07, 0.85)
+    bg:SetTexture(bd.HealthBgBase[1], bd.HealthBgBase[2], bd.HealthBgBase[3], bd.HealthBgBase[4])
 
     -- Incoming Text
     local incomingHealText = overlayContainer:CreateFontString(nil, "ARTWORK", "GameFontNormal")
@@ -1530,6 +1656,7 @@ function PTUnitFrame:Initialize()
     local missingHealthText = healthBar:CreateFontString(nil, "ARTWORK", "GameFontNormal")
     self.missingHealthText = missingHealthText
     missingHealthText:SetAlpha(profile.HealthTexts.Missing:GetAlpha())
+    missingHealthText:SetTextColor(textTheme.HealthMissing[1], textTheme.HealthMissing[2], textTheme.HealthMissing[3])
 
     -- Power Bar Element
 
@@ -1538,12 +1665,12 @@ function PTUnitFrame:Initialize()
     powerBar:SetStatusBarTexture(PT.BarStyles[profile.PowerBarStyle] or PT.BarStyles["Solid"])
     powerBar:SetMinMaxValues(0, 1)
     powerBar:SetValue(1)
-    powerBar:SetStatusBarColor(0, 0, 1)
+    powerBar:SetStatusBarColor(0.22, 0.52, 0.92)
     powerBar:SetBackdrop({bgFile = "Interface\\Buttons\\WHITE8X8"})
-    powerBar:SetBackdropColor(0.05, 0.05, 0.05, 0.92)
+    powerBar:SetBackdropColor(bd.PowerBg[1], bd.PowerBg[2], bd.PowerBg[3], bd.PowerBg[4])
     local powerBarDivider = powerBar:CreateTexture(nil, "OVERLAY")
     powerBarDivider:SetTexture("Interface\\Buttons\\WHITE8X8")
-    powerBarDivider:SetVertexColor(0.02, 0.02, 0.02, 0.9)
+    powerBarDivider:SetVertexColor(bd.PowerDivider[1], bd.PowerDivider[2], bd.PowerDivider[3], bd.PowerDivider[4])
     powerBarDivider:SetHeight(1)
     powerBarDivider:SetPoint("TOPLEFT", powerBar, "TOPLEFT", 0, 0)
     powerBarDivider:SetPoint("TOPRIGHT", powerBar, "TOPRIGHT", 0, 0)
@@ -1551,6 +1678,7 @@ function PTUnitFrame:Initialize()
     local powerText = powerBar:CreateFontString(nil, "ARTWORK", "GameFontNormal")
     self.powerText = powerText
     powerText:SetAlpha(profile.PowerText:GetAlpha())
+    powerText:SetTextColor(textTheme.HealthNormal[1], textTheme.HealthNormal[2], textTheme.HealthNormal[3])
 
     -- Button Element
 
@@ -1560,13 +1688,13 @@ function PTUnitFrame:Initialize()
     unitBorder:SetAllPoints(button)
     unitBorder:SetFrameLevel(button:GetFrameLevel())
     unitBorder:SetBackdrop({edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1})
-    unitBorder:SetBackdropBorderColor(0.02, 0.02, 0.02, 0.9)
+    unitBorder:SetBackdropBorderColor(bd.CellBorder[1], bd.CellBorder[2], bd.CellBorder[3], bd.CellBorder[4])
     self.unitBorder = unitBorder
     local hoverOverlay = button:CreateTexture(nil, "OVERLAY")
     hoverOverlay:SetPoint("TOPLEFT", button, "TOPLEFT", 1, -1)
     hoverOverlay:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -1, 1)
     hoverOverlay:SetTexture("Interface\\Buttons\\WHITE8X8")
-    hoverOverlay:SetVertexColor(1, 1, 1, 0.11)
+    hoverOverlay:SetVertexColor(bd.HoverOverlay[1], bd.HoverOverlay[2], bd.HoverOverlay[3], bd.HoverOverlay[4])
     hoverOverlay:Hide()
     self.hoverOverlay = hoverOverlay
     local healthText = button:GetFontString()
@@ -1575,6 +1703,7 @@ function PTUnitFrame:Initialize()
 
 
     healthText = healthBar:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    healthText:SetTextColor(textTheme.HealthNormal[1], textTheme.HealthNormal[2], textTheme.HealthNormal[3])
     self.healthText = healthText
 
     self:RegisterClicks()
@@ -1669,8 +1798,27 @@ function PTUnitFrame:Initialize()
     self:SizeElements()
 end
 
+function PTUnitFrame:ApplyBarTextures()
+    local profile = self:GetProfile()
+    local healthTex = PT.BarStyles[profile.HealthBarStyle] or PT.BarStyles["Solid"]
+    local powerTex = PT.BarStyles[profile.PowerBarStyle] or PT.BarStyles["Solid"]
+    if self.healthBar then
+        self.healthBar:SetStatusBarTexture(healthTex)
+    end
+    if self.incomingHealthBar then
+        self.incomingHealthBar:SetStatusBarTexture(healthTex)
+    end
+    if self.incomingDirectHealthBar then
+        self.incomingDirectHealthBar:SetStatusBarTexture(healthTex)
+    end
+    if self.powerBar then
+        self.powerBar:SetStatusBarTexture(powerTex)
+    end
+end
+
 function PTUnitFrame:SizeElements()
     local profile = self:GetProfile()
+    self:ApplyBarTextures()
     local width = profile.Width
     local healthBarHeight = profile.HealthBarHeight
     local powerBarHeight = profile.PowerBarHeight
@@ -1765,6 +1913,8 @@ function PTUnitFrame:SizeElements()
     rootContainer:SetHeight(self:GetHeight())
     overlayContainer:SetHeight(self:GetHeight())
     container:SetHeight(self:GetHeight())
+
+    self:AdjustNamePosition()
 end
 
 function PTUnitFrame:AdjustHealthPosition()
@@ -1800,6 +1950,131 @@ local alignmentAnchorMap = {
         ["BOTTOM"] = "BOTTOMRIGHT",
     }
 }
+function PTUnitFrame:AdjustNamePosition()
+    if not self.nameText then
+        return
+    end
+    local profile = self:GetProfile()
+    local nameProps = profile.NameText
+    if not nameProps then
+        return
+    end
+    local nameAnchor = nameProps:GetAnchorComponent(self)
+    if not nameAnchor then
+        return
+    end
+
+    local roleShown = self.roleIcon and self.roleIcon.frame and self.roleIcon.frame:IsShown()
+    local markShown = self.raidMarkIcon and self.raidMarkIcon.frame and self.raidMarkIcon.frame:IsShown()
+    local roleProps = profile.RoleIcon
+    local markProps = profile.RaidMarkIcon
+
+    local markExtraX = 0
+    if markShown and markProps then
+        if roleShown and roleProps and
+            roleProps:GetAnchorComponent(self) == markProps:GetAnchorComponent(self) and
+            roleProps.AlignmentH == markProps.AlignmentH and
+            roleProps.AlignmentV == markProps.AlignmentV then
+            local roleW = roleProps:GetWidth(self) or 0
+            if markProps.AlignmentH == "LEFT" then
+                markExtraX = roleW + 2
+            elseif markProps.AlignmentH == "RIGHT" then
+                markExtraX = -(roleW + 2)
+            end
+        end
+        self:UpdateComponent(self.raidMarkIcon.frame, markProps, markExtraX, 0)
+    end
+
+    local function overlapsNameVertically(iconProps)
+        if not iconProps then
+            return false
+        end
+        local iconAnchor = iconProps:GetAnchorComponent(self)
+        if iconAnchor ~= nameAnchor then
+            if (profile.PaddingTop or 0) ~= 0 then
+                return false
+            end
+            if not ((iconAnchor == self.healthBar or iconAnchor == self.container) and
+                    (nameAnchor == self.healthBar or nameAnchor == self.container)) then
+                return false
+            end
+        end
+        if iconProps.AlignmentV == nameProps.AlignmentV then
+            return true
+        end
+        if nameProps.AlignmentV == "CENTER" and iconAnchor == self.healthBar then
+            return true
+        end
+        return false
+    end
+
+    local ICON_TEXT_GAP = 3
+    local anchorWidth = nameAnchor:GetWidth() or profile.Width or 100
+    local leftEdge = 0
+    local rightEdge = 0
+
+    local function accountIcon(iconProps, extraX)
+        if not overlapsNameVertically(iconProps) then
+            return
+        end
+        local w = iconProps:GetWidth(self) or 0
+        local offX = (iconProps:GetOffsetX() or 0) + (extraX or 0)
+        if iconProps.AlignmentH == "LEFT" then
+            local edge = offX + w + ICON_TEXT_GAP
+            if edge > leftEdge then
+                leftEdge = edge
+            end
+        elseif iconProps.AlignmentH == "RIGHT" then
+            local edge = (-offX) + w + ICON_TEXT_GAP
+            if edge > rightEdge then
+                rightEdge = edge
+            end
+        end
+    end
+
+    if roleShown and roleProps then
+        accountIcon(roleProps, 0)
+    end
+    if markShown and markProps then
+        accountIcon(markProps, markExtraX)
+    end
+
+    local alignH = nameProps.AlignmentH or "LEFT"
+    local alignV = nameProps.AlignmentV or "TOP"
+    local alignment = alignmentAnchorMap[alignH][alignV]
+    local baseOffX = nameProps:GetOffsetX() or 0
+    local baseOffY = nameProps:GetOffsetY() or 0
+    local basePadH = nameProps.PaddingH or 0
+    local maxWidth = nameProps:GetMaxWidth() or anchorWidth
+
+    local finalX = baseOffX
+    local availableWidth = anchorWidth
+    local effectiveMaxWidth = maxWidth
+    if alignH == "LEFT" then
+        local startX = math.max(baseOffX, leftEdge)
+        local endPad = math.max(basePadH, rightEdge)
+        finalX = startX
+        availableWidth = anchorWidth - startX - endPad
+        effectiveMaxWidth = maxWidth - math.max(0, startX - baseOffX)
+    elseif alignH == "RIGHT" then
+        local rightPad = math.max(-baseOffX, rightEdge)
+        local leftPad = math.max(basePadH, leftEdge)
+        finalX = -rightPad
+        availableWidth = anchorWidth - leftPad - rightPad
+        effectiveMaxWidth = maxWidth - math.max(0, rightPad - (-baseOffX))
+    else
+        local leftPad = math.max(basePadH, leftEdge)
+        local rightPad = math.max(basePadH, rightEdge)
+        finalX = baseOffX + ((leftPad - rightPad) / 2)
+        availableWidth = anchorWidth - leftPad - rightPad
+    end
+
+    local width = math.max(12, math.min(effectiveMaxWidth, availableWidth))
+    self.nameText:ClearAllPoints()
+    self.nameText:SetWidth(width)
+    self.nameText:SetPoint(alignment, nameAnchor, alignment, finalX, baseOffY)
+end
+
 function PTUnitFrame:UpdateComponent(component, props, xOffset, yOffset)
     xOffset = xOffset or 0
     yOffset = yOffset or 0
@@ -1813,6 +2088,8 @@ function PTUnitFrame:UpdateComponent(component, props, xOffset, yOffset)
         component:SetFont(PTGuiTheme and PTGuiTheme.GetFont() or "Fonts\\FRIZQT__.TTF", props.FontSize, props.Outline and "OUTLINE" or nil)
         if props.Outline then
             component:SetShadowOffset(0, 0)
+        else
+            component:SetShadowOffset(1, -1)
         end
         component:SetJustifyH(props.AlignmentH)
         component:SetJustifyV(props.AlignmentV)
@@ -1924,6 +2201,7 @@ function PTUnitFrame:UpdateRole()
     else
         self.roleIcon.frame:Hide()
     end
+    self:AdjustNamePosition()
 end
 
 function PTUnitFrame:GetProfile()

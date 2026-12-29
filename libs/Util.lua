@@ -237,10 +237,10 @@ end
 TurtleWow = TURTLE_WOW_VERSION ~= nil
 
 PowerColors = {
-    ["mana"] = {0.1, 0.25, 1}, --{r = 0, g = 0, b = 0.882}, Not accurate, changed color to make brighter
-    ["rage"] = {1, 0, 0},
-    ["focus"] = {1, 0.5, 0.25},
-    ["energy"] = {1, 1, 0}
+    ["mana"] = {0.22, 0.52, 0.92},
+    ["rage"] = {0.82, 0.24, 0.26},
+    ["focus"] = {0.88, 0.52, 0.24},
+    ["energy"] = {0.90, 0.80, 0.28}
 }
 
 ClassPowerTypes = {

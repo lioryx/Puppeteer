@@ -26,13 +26,7 @@ SlashCmdList["PUPPETEER"] = function(args)
             Puppeteer.Info("ClassicAPI "..name..": "..tostring(enabled))
         end
     elseif args == "reset" then
-        for _, group in pairs(Puppeteer.UnitFrameGroups) do
-            local gc = group:GetContainer()
-            gc:ClearAllPoints()
-            gc:SetPoint(PTUtil.GetCenterScreenPoint(gc:GetWidth(), gc:GetHeight()))
-        end
-        PTSettingsGui.TabFrame:ClearAllPoints()
-        PTSettingsGui.TabFrame:SetPoint("CENTER", 0, 0)
+        Puppeteer.ResetAllFramePositions()
         Puppeteer.Info("Reset all frame positions.")
     elseif args == "check" then
         Puppeteer.CheckGroup()

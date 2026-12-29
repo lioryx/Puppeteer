@@ -1,7 +1,7 @@
 -- Horizontal slider + numeric editbox control. Recommended height: 24-28 px.
 
 PTGuiEditBoxSlider = PTGuiComponent:Extend("editbox_slider")
-PTGuiEditBoxSlider:ImportComponent("slider", true, "SetMinMaxValues", "SetValue", "SetValueStep")
+PTGuiEditBoxSlider:ImportComponent("slider", true, "SetValueStep")
 PTGuiEditBoxSlider:ImportComponent("slider", false, "GetMinMaxValues", "GetValue", "GetValueStep")
 PTGuiEditBoxSlider:ImportComponent("editbox", true, "SetText")
 PTGuiEditBoxSlider:ImportComponent("editbox", false, "GetText")
@@ -34,6 +34,9 @@ function PTGuiEditBoxSlider:OnAcquire()
     local editbox = self:GetEditbox()
     self:SetPrimary()
     self.Syncing = false
+    self.Enabled = true
+    slider:Enable()
+    editbox:SetEnabled(true)
 
     editbox:ClearAllPoints()
     editbox:SetSize(46, 20)
@@ -64,6 +67,17 @@ function PTGuiEditBoxSlider:OnAcquire()
             end
             if maxV and num > maxV then
                 num = maxV
+            end
+            local step = slider:GetValueStep()
+            if step and step > 0 then
+                local base = minV or 0
+                num = base + math.floor(((num - base) / step) + 0.5) * step
+                if minV and num < minV then
+                    num = minV
+                end
+                if maxV and num > maxV then
+                    num = maxV
+                end
             end
             self.Syncing = true
             slider:SetValue(num)
@@ -104,12 +118,63 @@ function PTGuiEditBoxSlider:OnDispose()
     self.super.OnDispose(self)
 end
 
+function PTGuiEditBoxSlider:SetMinMaxValues(minValue, maxValue)
+    local slider = self:GetSlider()
+    if slider then
+        slider:SetMinMaxValues(minValue, maxValue)
+    end
+    return self
+end
+
+function PTGuiEditBoxSlider:SetValue(value)
+    local slider = self:GetSlider()
+    local editbox = self:GetEditbox()
+    if slider then
+        slider:SetValue(value)
+    end
+    if editbox and not editbox.hasFocus then
+        self.Syncing = true
+        editbox:SetText(formatSliderValue(slider and slider:GetValue() or value))
+        self.Syncing = false
+    end
+    return self
+end
+
 function PTGuiEditBoxSlider:GetSlider()
     return self:GetComponent("slider")
 end
 
 function PTGuiEditBoxSlider:GetEditbox()
     return self:GetComponent("editbox")
+end
+
+function PTGuiEditBoxSlider:SetEnabled(enabled)
+    self.Enabled = enabled and true or false
+    local slider = self:GetSlider()
+    local editbox = self:GetEditbox()
+    if slider then
+        if self.Enabled then
+            slider:Enable()
+        else
+            slider:Disable()
+        end
+    end
+    if editbox then
+        editbox:SetEnabled(self.Enabled)
+    end
+    return self
+end
+
+function PTGuiEditBoxSlider:Enable()
+    return self:SetEnabled(true)
+end
+
+function PTGuiEditBoxSlider:Disable()
+    return self:SetEnabled(false)
+end
+
+function PTGuiEditBoxSlider:IsEnabled()
+    return self.Enabled ~= false and 1 or nil
 end
 
 function PTGuiEditBoxSlider:SetEditboxPadding(padding)

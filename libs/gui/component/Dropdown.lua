@@ -352,6 +352,7 @@ local function createFlatMenuRow(parentMenu, isSubRow)
 
     local text = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     PTGuiTheme.ApplyFont(text, 11, C.TEXT_PRIMARY, "OUTLINE")
+    text:SetHeight(14)
     text:SetJustifyH("LEFT")
     text:SetJustifyV("MIDDLE")
     text:SetNonSpaceWrap(false)
@@ -532,6 +533,9 @@ function PTGuiDropdown:IsMouseOverPopup()
 end
 
 function PTGuiDropdown:OpenFlatPopup(anchor, xOffset, yOffset)
+    if self.Enabled == false then
+        return
+    end
     ensureFlatPopup()
     PTGuiTheme.HideAllPopups(hideFlatPopup)
 
@@ -616,6 +620,7 @@ function PTGuiDropdown:New()
     local C = PTGuiTheme.Colors
     local flatText = dropdown:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     PTGuiTheme.ApplyFont(flatText, 11, C.TEXT_PRIMARY, "OUTLINE")
+    flatText:SetHeight(14)
     flatText:SetPoint("LEFT", dropdown, "LEFT", 8, 0)
     flatText:SetPoint("RIGHT", dropdown, "RIGHT", -22, 0)
     flatText:SetJustifyH("LEFT")
@@ -632,6 +637,7 @@ function PTGuiDropdown:New()
     obj.FlatArrow = flatArrow
 
     obj.IsFlatMode = false
+    obj.Enabled = true
 
     local dropdownSetWidth = dropdown.SetWidth
     dropdownSetWidth(dropdown, 0)
@@ -656,7 +662,7 @@ function PTGuiDropdown:New()
     dropdown:EnableMouse(true)
 
     dropdown:SetScript("OnEnter", function()
-        if obj.IsFlatMode then
+        if obj.IsFlatMode and obj.Enabled ~= false then
             local bg = PTGuiTheme.Colors.BG_HOVER
             local bd = PTGuiTheme.Colors.BORDER_FOCUS
             dropdown:SetBackdropColor(bg[1], bg[2], bg[3], bg[4] or 1)
@@ -666,14 +672,14 @@ function PTGuiDropdown:New()
 
     dropdown:SetScript("OnLeave", function()
         if obj.IsFlatMode then
-            local bg = PTGuiTheme.Colors.BG_CONTROL
-            local bd = PTGuiTheme.Colors.BORDER_DEFAULT
-            dropdown:SetBackdropColor(bg[1], bg[2], bg[3], bg[4] or 1)
-            dropdown:SetBackdropBorderColor(bd[1], bd[2], bd[3], bd[4] or 1)
+            obj:UpdateFlatVisuals()
         end
     end)
 
     dropdown:SetScript("OnMouseUp", function()
+        if obj.Enabled == false then
+            return
+        end
         if not MouseIsOver(this) then
             return
         end
@@ -801,6 +807,7 @@ function PTGuiDropdown:ApplyFlatMode(enable, isContext)
         self.FlatText:Show()
         self.FlatArrow:Show()
         self.FlatText:SetText(PTLocale.TranslateText(self.LogicalText or "") or "")
+        self:UpdateFlatVisuals()
     elseif self.IsFlatContextMode then
         for _, partName in ipairs(blizzardParts) do
             local part = _G[frameName..partName]
@@ -838,10 +845,56 @@ function PTGuiDropdown:SetParent(obj)
     return self
 end
 
+function PTGuiDropdown:OnAcquire()
+    self.super.OnAcquire(self)
+    self.Enabled = true
+end
+
+function PTGuiDropdown:UpdateFlatVisuals()
+    if not self.IsFlatMode then
+        return
+    end
+    local dropdown = self:GetHandle()
+    local C = PTGuiTheme.Colors
+    if self.Enabled == false then
+        dropdown:SetBackdropColor(C.BG_DISABLED[1], C.BG_DISABLED[2], C.BG_DISABLED[3], C.BG_DISABLED[4] or 0.75)
+        dropdown:SetBackdropBorderColor(C.BORDER_SUBTLE[1], C.BORDER_SUBTLE[2], C.BORDER_SUBTLE[3], C.BORDER_SUBTLE[4] or 0.9)
+        self.FlatText:SetTextColor(C.TEXT_DISABLED[1], C.TEXT_DISABLED[2], C.TEXT_DISABLED[3])
+        self.FlatArrow:SetTextColor(C.TEXT_DISABLED[1], C.TEXT_DISABLED[2], C.TEXT_DISABLED[3])
+    else
+        dropdown:SetBackdropColor(C.BG_CONTROL[1], C.BG_CONTROL[2], C.BG_CONTROL[3], C.BG_CONTROL[4] or 1)
+        dropdown:SetBackdropBorderColor(C.BORDER_DEFAULT[1], C.BORDER_DEFAULT[2], C.BORDER_DEFAULT[3], C.BORDER_DEFAULT[4] or 0.9)
+        self.FlatText:SetTextColor(C.TEXT_PRIMARY[1], C.TEXT_PRIMARY[2], C.TEXT_PRIMARY[3])
+        self.FlatArrow:SetTextColor(C.ACCENT[1], C.ACCENT[2], C.ACCENT[3])
+    end
+end
+
+function PTGuiDropdown:SetEnabled(enabled)
+    self.Enabled = enabled and true or false
+    if not self.Enabled and activeFlatDropdown == self then
+        hideFlatPopup()
+    end
+    self:UpdateFlatVisuals()
+    return self
+end
+
+function PTGuiDropdown:Enable()
+    return self:SetEnabled(true)
+end
+
+function PTGuiDropdown:Disable()
+    return self:SetEnabled(false)
+end
+
+function PTGuiDropdown:IsEnabled()
+    return self.Enabled ~= false and 1 or nil
+end
+
 function PTGuiDropdown:OnDispose()
     if activeFlatDropdown == self then
         hideFlatPopup()
     end
+    self.Enabled = true
     self:SetToggleState(false)
     self:ApplyFlatMode(false, false)
     self:SetShowShadow(true)

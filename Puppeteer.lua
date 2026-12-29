@@ -84,6 +84,7 @@ AllCustomUnitsSet = util.CustomUnitsSet
 
 local ptBarsPath = util.GetAssetsPath().."textures\\bars\\"
 BarStyles = {
+    ["Modern"] = ptBarsPath.."Modern",
     ["Solid"] = "Interface\\Buttons\\WHITE8X8",
     ["Blizzard"] = "Interface\\TargetingFrame\\UI-StatusBar",
     ["Blizzard Smooth"] = ptBarsPath.."Blizzard-Smooth",
@@ -192,6 +193,66 @@ end
 function UpdateUnitFrameGroups()
     for _, group in pairs(UnitFrameGroups) do
         group:UpdateUIPositions()
+    end
+end
+
+function RefreshProfileGroups(profileName)
+    if not profileName or not PTProfileManager then
+        return
+    end
+    PTProfileManager.ApplyOverrides(profileName)
+    local updatedProfile = PTProfileManager.GetProfile(profileName)
+    if not updatedProfile then
+        return
+    end
+    for groupName, group in pairs(UnitFrameGroups) do
+        if PuppeteerSettings.GetSelectedProfileName(groupName) == profileName then
+            group.profile = updatedProfile
+            group:ApplyProfile()
+            if IsTestMode() then
+                group:SyncTestMode(false)
+            end
+            for _, ui in pairs(group.uis) do
+                ui:SizeElements()
+                if ui:IsShown() then
+                    ui:UpdateAll()
+                end
+            end
+            group:UpdateUIPositions()
+        end
+    end
+end
+
+function ResetFramePosition(frameName)
+    local group = frameName and UnitFrameGroups[frameName]
+    if not group then
+        return false
+    end
+    local gc = group:GetContainer()
+    gc:ClearAllPoints()
+    gc:SetPoint(util.GetCenterScreenPoint(gc:GetWidth(), gc:GetHeight()))
+    PuppeteerSettings.SaveFramePositions()
+    if PTSettingsGui and PTSettingsGui.AnchorDropdown then
+        PTSettingsGui.AnchorDropdown:UpdateText()
+    end
+    return true
+end
+
+function ResetAllFramePositions()
+    for _, group in pairs(UnitFrameGroups) do
+        local gc = group:GetContainer()
+        gc:ClearAllPoints()
+        gc:SetPoint(util.GetCenterScreenPoint(gc:GetWidth(), gc:GetHeight()))
+    end
+    PuppeteerSettings.SaveFramePositions()
+    if PTSettingsGui then
+        if PTSettingsGui.TabFrame then
+            PTSettingsGui.TabFrame:ClearAllPoints()
+            PTSettingsGui.TabFrame:SetPoint("CENTER", 0, 0)
+        end
+        if PTSettingsGui.AnchorDropdown then
+            PTSettingsGui.AnchorDropdown:UpdateText()
+        end
     end
 end
 

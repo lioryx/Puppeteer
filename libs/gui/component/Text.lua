@@ -13,7 +13,7 @@ function PTGuiText:New()
     local obj = setmetatable({}, self)
     local container = PTGuiLib.Get("container")
     obj:AddComponent("container", container)
-    obj:SetHandle(container:GetHandle():CreateFontString(nil, "MEDIUM", "GameFontNormal"))
+    obj:SetHandle(container:GetHandle():CreateFontString(nil, "OVERLAY", "GameFontNormal"))
     local C = PTGuiTheme.Colors
     obj:SetFont(PTGuiTheme.GetFont(), 12)
     obj:SetTextColor(C.TEXT_LABEL[1], C.TEXT_LABEL[2], C.TEXT_LABEL[3])
@@ -53,6 +53,10 @@ end
 function PTGuiText:Hide()
     self:GetContainer():Hide()
     return self
+end
+
+function PTGuiText:IsShown()
+    return self:GetContainer():IsShown()
 end
 
 function PTGuiText:SetParent(frame)

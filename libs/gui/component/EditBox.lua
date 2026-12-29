@@ -14,12 +14,17 @@ function PTGuiEditbox:New()
     frame:SetTextInsets(6, 6, 0, 0)
     frame:SetAutoFocus(false)
 
+    obj.Enabled = true
     obj.FocusGainedHandler = nil
     obj.FocusGainedNoSelf = nil
     obj.FocusLostHandler = nil
     obj.FocusLostNoSelf = nil
 
     frame:SetScript("OnEditFocusGained", function()
+        if not obj.Enabled then
+            frame:ClearFocus()
+            return
+        end
         local focusBorder = PTGuiTheme.Colors.BORDER_FOCUS
         frame:SetBackdropBorderColor(focusBorder[1], focusBorder[2], focusBorder[3], focusBorder[4] or 1)
         if obj.FocusGainedHandler then
@@ -32,7 +37,7 @@ function PTGuiEditbox:New()
     end)
 
     frame:SetScript("OnEditFocusLost", function()
-        local defBorder = PTGuiTheme.Colors.BORDER_DEFAULT
+        local defBorder = obj.Enabled and PTGuiTheme.Colors.BORDER_DEFAULT or PTGuiTheme.Colors.BORDER_SUBTLE
         frame:SetBackdropBorderColor(defBorder[1], defBorder[2], defBorder[3], defBorder[4] or 1)
         if obj.FocusLostHandler then
             if obj.FocusLostNoSelf then
@@ -50,16 +55,24 @@ function PTGuiEditbox:New()
     return obj
 end
 
+function PTGuiEditbox:OnAcquire()
+    self.super.OnAcquire(self)
+    self:SetEnabled(true)
+end
+
 function PTGuiEditbox:OnDispose()
     self.FocusGainedHandler = nil
     self.FocusGainedNoSelf = nil
     self.FocusLostHandler = nil
     self.FocusLostNoSelf = nil
+    self.Enabled = true
 
     self.super.OnDispose(self)
 
     local C = PTGuiTheme.Colors
+    self:GetHandle():SetBackdropColor(C.BG_CONTROL[1], C.BG_CONTROL[2], C.BG_CONTROL[3], C.BG_CONTROL[4] or 1)
     self:GetHandle():SetBackdropBorderColor(C.BORDER_DEFAULT[1], C.BORDER_DEFAULT[2], C.BORDER_DEFAULT[3], C.BORDER_DEFAULT[4] or 1)
+    self:GetHandle():SetTextColor(C.TEXT_PRIMARY[1], C.TEXT_PRIMARY[2], C.TEXT_PRIMARY[3])
     self:SetText("")
     self:SetMultiLine(false)
     self:SetAutoFocus(false)
@@ -71,6 +84,35 @@ function PTGuiEditbox:OnDispose()
     self:GetHandle():SetScript("OnEscapePressed", function()
         this:ClearFocus()
     end)
+end
+
+function PTGuiEditbox:SetEnabled(enabled)
+    self.Enabled = enabled and true or false
+    local frame = self:GetHandle()
+    local C = PTGuiTheme.Colors
+    if self.Enabled then
+        frame:SetBackdropColor(C.BG_CONTROL[1], C.BG_CONTROL[2], C.BG_CONTROL[3], C.BG_CONTROL[4] or 1)
+        frame:SetBackdropBorderColor(C.BORDER_DEFAULT[1], C.BORDER_DEFAULT[2], C.BORDER_DEFAULT[3], C.BORDER_DEFAULT[4] or 1)
+        frame:SetTextColor(C.TEXT_PRIMARY[1], C.TEXT_PRIMARY[2], C.TEXT_PRIMARY[3])
+    else
+        frame:ClearFocus()
+        frame:SetBackdropColor(C.BG_DISABLED[1], C.BG_DISABLED[2], C.BG_DISABLED[3], C.BG_DISABLED[4] or 0.75)
+        frame:SetBackdropBorderColor(C.BORDER_SUBTLE[1], C.BORDER_SUBTLE[2], C.BORDER_SUBTLE[3], C.BORDER_SUBTLE[4] or 0.9)
+        frame:SetTextColor(C.TEXT_DISABLED[1], C.TEXT_DISABLED[2], C.TEXT_DISABLED[3])
+    end
+    return self
+end
+
+function PTGuiEditbox:Enable()
+    return self:SetEnabled(true)
+end
+
+function PTGuiEditbox:Disable()
+    return self:SetEnabled(false)
+end
+
+function PTGuiEditbox:IsEnabled()
+    return self.Enabled and 1 or nil
 end
 
 function PTGuiEditbox:SetScript(scriptName, script, noSelf)

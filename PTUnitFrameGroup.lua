@@ -9,6 +9,31 @@ local function getDisplayName(name)
     return PTLocale.TK("FrameGroup."..name, name)
 end
 
+local defaultGroupTheme = {
+    Backdrop = {
+        ContainerBg             = {0.045, 0.052, 0.068},
+        ContainerBorder         = {0.20, 0.23, 0.29, 0.95},
+        ContainerBorderUnlocked = {0.72, 0.52, 0.24, 0.95}
+    },
+    Header = {
+        Height          = 18,
+        Padding         = 3,
+        AccentWidth     = 2,
+        LockedBg        = {0.075, 0.085, 0.105, 0.96},
+        LockedDivider   = {0.19, 0.22, 0.28, 0.90},
+        LockedAccent    = {0.42, 0.50, 0.62, 0.95},
+        LockedText      = {0.86, 0.89, 0.94},
+        UnlockedBg      = {0.115, 0.095, 0.065, 0.96},
+        UnlockedDivider = {0.78, 0.55, 0.22, 0.92},
+        UnlockedAccent  = {1.0, 0.65, 0.18, 1.0},
+        UnlockedText    = {1.0, 0.74, 0.30}
+    }
+}
+
+local function getTheme()
+    return (_G.PTGuiTheme and _G.PTGuiTheme.UnitFrame) or defaultGroupTheme
+end
+
 PTUnitFrameGroup.name = "???"
 
 PTUnitFrameGroup.profile = nil
@@ -208,31 +233,33 @@ end
 
 function PTUnitFrameGroup:UpdateHeaderColor()
     local locked = PuppeteerSettings.IsFrameLocked(self.name)
-    local C = PTGuiTheme and PTGuiTheme.Colors
-    if locked then
-        self.header:SetBackdropColor(0.055, 0.055, 0.055, 0.72)
-        if self.headerDivider then
-            local bd = C and C.BORDER_SUBTLE or {0.22, 0.22, 0.22, 0.85}
-            self.headerDivider:SetVertexColor(bd[1], bd[2], bd[3], bd[4] or 0.85)
-        end
-        if self.label then
-            local tc = C and C.TEXT_LABEL or {0.85, 0.85, 0.85}
-            self.label:SetTextColor(tc[1], tc[2], tc[3])
-        end
-    else
-        self.header:SetBackdropColor(0.09, 0.075, 0.05, 0.92)
-        if self.headerDivider then
-            local bd = C and C.BORDER_FOCUS or {0.78, 0.56, 0.25, 1.0}
-            self.headerDivider:SetVertexColor(bd[1], bd[2], bd[3], bd[4] or 1.0)
-        end
-        if self.label then
-            local tc = C and C.ACCENT or {1.0, 0.565, 0.0}
-            self.label:SetTextColor(tc[1], tc[2], tc[3])
-        end
+    local theme = getTheme()
+    local H = theme.Header
+    local B = theme.Backdrop
+    local bg = locked and H.LockedBg or H.UnlockedBg
+    local div = locked and H.LockedDivider or H.UnlockedDivider
+    local acc = locked and H.LockedAccent or H.UnlockedAccent
+    local tc = locked and H.LockedText or H.UnlockedText
+
+    self.header:SetBackdropColor(bg[1], bg[2], bg[3], bg[4] or 0.96)
+    if self.headerAccent then
+        self.headerAccent:SetVertexColor(acc[1], acc[2], acc[3], acc[4] or 1.0)
+    end
+    if self.headerDivider then
+        self.headerDivider:SetVertexColor(div[1], div[2], div[3], div[4] or 0.90)
+    end
+    if self.label then
+        self.label:SetTextColor(tc[1], tc[2], tc[3])
+    end
+    local profile = self:GetProfile()
+    if self.borderFrame and profile and profile.BorderStyle == "Flat" then
+        local bd = locked and B.ContainerBorder or B.ContainerBorderUnlocked
+        self.borderFrame:SetBackdropBorderColor(bd[1], bd[2], bd[3], bd[4] or 0.95)
     end
 end
 
 function PTUnitFrameGroup:Initialize()
+    local theme = getTheme()
     local container = CreateFrame("Frame", "PTUnitFrameGroupContainer_"..self.name, UIParent)
     self.container = container
     container:EnableMouse(true)
@@ -243,7 +270,8 @@ function PTUnitFrameGroup:Initialize()
     local anchor, x, y = PuppeteerSettings.GetFramePosition(self.name)
     container:SetPoint(anchor or "TOPLEFT", UIParent, "TOPLEFT", x or 100, y or -100)
     container:SetBackdrop({bgFile = "Interface\\Buttons\\WHITE8X8"})
-    container:SetBackdropColor(0.04, 0.04, 0.04, self:GetProfile().BackgroundOpacity / 100)
+    local bg = theme.Backdrop.ContainerBg
+    container:SetBackdropColor(bg[1], bg[2], bg[3], self:GetProfile().BackgroundOpacity / 100)
 
     container:SetScript("OnMouseDown", function()
         local button = arg1
@@ -342,6 +370,13 @@ function PTUnitFrameGroup:Initialize()
     header:SetPoint("TOPLEFT", container, 0, 0)
     header:SetBackdrop({bgFile = "Interface\\Buttons\\WHITE8X8"})
 
+    local headerAccent = header:CreateTexture(nil, "ARTWORK")
+    headerAccent:SetTexture("Interface\\Buttons\\WHITE8X8")
+    headerAccent:SetWidth(theme.Header.AccentWidth or 2)
+    headerAccent:SetPoint("TOPLEFT", header, "TOPLEFT", 1, -1)
+    headerAccent:SetPoint("BOTTOMLEFT", header, "BOTTOMLEFT", 1, 1)
+    self.headerAccent = headerAccent
+
     local headerDivider = header:CreateTexture(nil, "ARTWORK")
     headerDivider:SetTexture("Interface\\Buttons\\WHITE8X8")
     headerDivider:SetHeight(1)
@@ -351,13 +386,14 @@ function PTUnitFrameGroup:Initialize()
 
     local label = header:CreateFontString(header, "OVERLAY", "GameFontNormal")
     self.label = label
-    if PTGuiTheme then
-        PTGuiTheme.ApplyFont(label, 11, PTGuiTheme.Colors.TEXT_LABEL, "OUTLINE")
+    if _G.PTGuiTheme and _G.PTGuiTheme.ApplyFont then
+        _G.PTGuiTheme.ApplyFont(label, 10, theme.Header.LockedText, "OUTLINE")
+    else
+        label:SetFont("Fonts\\FRIZQT__.TTF", 10, "OUTLINE")
     end
     label:SetShadowOffset(0, 0)
-    label:SetPoint("CENTER", header, "CENTER", 0, 1)
+    label:SetPoint("CENTER", header, "CENTER", 0, 0)
     label:SetText(getDisplayName(self.name))
-    self:UpdateHeaderColor()
 
     local borderFrame = CreateFrame("Frame", "$parentBorder", container)
     self.borderFrame = borderFrame
@@ -368,12 +404,13 @@ end
 
 function PTUnitFrameGroup:ApplyProfile()
     local profile = self:GetProfile()
-    
+    local theme = getTheme()
+    local bg = theme.Backdrop.ContainerBg
+    self.container:SetBackdropColor(bg[1], bg[2], bg[3], profile.BackgroundOpacity / 100)
+
     local borderFrame = self.borderFrame
     if profile.BorderStyle == "Flat" then
         borderFrame:SetBackdrop({edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1})
-        local bd = PTGuiTheme and PTGuiTheme.Colors.BORDER_DEFAULT or {0.35, 0.35, 0.35, 0.9}
-        borderFrame:SetBackdropBorderColor(bd[1], bd[2], bd[3], bd[4] or 0.9)
     elseif profile.BorderStyle == "Tooltip" then
         borderFrame:SetBackdrop({edgeFile="Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 17, 
             tile = true, tileSize = 17})
@@ -385,16 +422,19 @@ function PTUnitFrameGroup:ApplyProfile()
     else
         borderFrame:SetBackdrop({})
     end
+    self:UpdateHeaderColor()
 end
 
 function PTUnitFrameGroup:UpdateUIPositions()
     local profile = self:GetProfile()
+    local theme = getTheme()
     local profileWidth = profile.Width
     local profileHeight = profile:GetHeight()
     local maxUnitsInAxis = profile.MaxUnitsInAxis
     local orientation = profile.Orientation
     local headerEnabled = not PuppeteerSettings.IsTitleHidden(self.name)
-    local headerHeight = headerEnabled and 20 or 0
+    local headerHeight = headerEnabled and (theme.Header.Height or 18) or 0
+    local pad = (profile.BorderStyle == "Flat") and (theme.Header.Padding or 3) or 0
 
     local sortedUIs = self:GetSortedUIs()
     local splitSortedUIs = {}
@@ -428,20 +468,19 @@ function PTUnitFrameGroup:UpdateUIPositions()
             local container = ui:GetRootContainer()
             local x = orientation == "Vertical" and ((profileWidth + xSpacing) * (columnIndex - 1)) or ((profileWidth + xSpacing) * (i - 1))
             local y = orientation == "Vertical" and ((profileHeight + ySpacing) * (i - 1)) or ((profileHeight + ySpacing) * (columnIndex - 1))
-            container:SetPoint("TOPLEFT", self.container, "TOPLEFT", x, -y - headerHeight)
+            container:SetPoint("TOPLEFT", self.container, "TOPLEFT", x + pad, -(y + headerHeight + pad))
         end
     end
 
     local largestRow = math.max(table.getn(splitSortedUIs), orientation == "Vertical" and profile.MinUnitsX or profile.MinUnitsY)
 
-    
-    --largestRow = math.max(largestRow, 1)
-    --largestColumn = math.max(largestColumn, 1)
-
-    local width = orientation == "Vertical" and (profileWidth * largestRow + (xSpacing * (largestRow - 1))) or (profileWidth * largestColumn + (xSpacing * (largestColumn - 1)))
-    width = math.max(width, profileWidth) -- Prevent width from being 0
-    local height = orientation == "Vertical" and (profileHeight * largestColumn + (ySpacing * (largestColumn - 1))) or (profileHeight * largestRow + (ySpacing * (largestRow - 1)))
-    height = height + headerHeight
+    local cols = orientation == "Vertical" and largestRow or largestColumn
+    local rows = orientation == "Vertical" and largestColumn or largestRow
+    local gridWidth = profileWidth * cols + (xSpacing * math.max(0, cols - 1))
+    gridWidth = math.max(gridWidth, profileWidth) -- Prevent width from being 0
+    local gridHeight = profileHeight * rows + (ySpacing * math.max(0, rows - 1))
+    local width = gridWidth + (pad * 2)
+    local height = headerHeight + gridHeight + (pad * 2)
     self.container:SetWidth(width)
     self.container:SetHeight(height)
 
@@ -456,7 +495,7 @@ function PTUnitFrameGroup:UpdateUIPositions()
 
     local borderPadding = 0
     if profile.BorderStyle == "Flat" then
-        borderPadding = 2
+        borderPadding = 0
     elseif profile.BorderStyle == "Tooltip" then
         borderPadding = 10
     elseif profile.BorderStyle == "Dialog Box" then

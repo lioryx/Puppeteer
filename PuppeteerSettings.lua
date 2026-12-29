@@ -598,10 +598,10 @@ function RemoveTrackedDebuffs(...)
 end
 
 DebuffTypeColors = {
-    ["Magic"] = {0.35, 0.35, 1},
-    ["Curse"] = {0.5, 0, 1},
-    ["Disease"] = {0.45, 0.35, 0.16},
-    ["Poison"] = {0.6, 0.7, 0}
+    ["Magic"] = {0.24, 0.58, 0.96},
+    ["Curse"] = {0.64, 0.34, 0.92},
+    ["Disease"] = {0.74, 0.54, 0.24},
+    ["Poison"] = {0.26, 0.76, 0.34}
 }
 
 function GetSelectedProfileName(frame)
